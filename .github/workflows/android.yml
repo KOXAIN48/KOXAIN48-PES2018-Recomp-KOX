@@ -1467,6 +1467,73 @@ jobs:
           print("Individual CPK selection is now launched from the PATCH section.")
           PY
 
+      - name: Add KOX LIVE SHADER Vulkan runtime and in-game controls
+        working-directory: upstream
+        run: |
+          mkdir -p runtime/gpu/vulkan
+          cp ../kox-live-shader/post_shader.cpp runtime/gpu/vulkan/post_shader.cpp
+          cp ../kox-live-shader/post_shader.h runtime/gpu/vulkan/post_shader.h
+          cp ../kox-live-shader/KoxLiveShader.kt android/app/src/main/java/com/pes2017/recomp/KoxLiveShader.kt
+          python3 - <<'PY'
+          from pathlib import Path
+
+          # Compile user GLSL to Vulkan SPIR-V at runtime; no per-shader APK rebuild.
+          cmake = Path("CMakeLists.txt")
+          source = cmake.read_text()
+          anchor = 'if(ANDROID)\n    add_library(pes17 SHARED \${RUNTIME_SOURCES}'
+          dependency = '''if(ANDROID)
+              include(FetchContent)
+              set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+              set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+              set(BUILD_EXTERNAL OFF CACHE BOOL "" FORCE)
+              set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
+              set(GLSLANG_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+              set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
+              set(ENABLE_GLSLANG_JS OFF CACHE BOOL "" FORCE)
+              set(ENABLE_SPVREMAPPER OFF CACHE BOOL "" FORCE)
+              set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
+              set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
+              set(ENABLE_PCH OFF CACHE BOOL "" FORCE)
+              FetchContent_Declare(glslang
+                  GIT_REPOSITORY https://github.com/KhronosGroup/glslang.git
+                  GIT_TAG 15.1.0
+                  GIT_SHALLOW TRUE)
+              FetchContent_MakeAvailable(glslang)
+          endif()
+
+          '''
+          if source.count(anchor) != 1:
+              raise SystemExit("KOX shader CMake target anchor mismatch")
+          source = source.replace(anchor, dependency + anchor)
+          link_anchor = 'target_link_libraries(pes17 PRIVATE ppc_recomp)'
+          link_block = link_anchor + '''
+          if(ANDROID)
+              target_link_libraries(pes17 PRIVATE
+                  glslang::glslang
+                  glslang::SPIRV
+                  glslang::glslang-default-resource-limits)
+          endif()'''
+          if source.count(link_anchor) != 1:
+              raise SystemExit("KOX shader glslang link anchor mismatch")
+          cmake.write_text(source.replace(link_anchor, link_block))
+
+          # Expose the live editor from the in-game Graphics pause dialog.
+          quick = Path("android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt")
+          qs = quick.read_text()
+          note = '''        column.addView(TextView(activity).apply {
+                      setText(R.string.qg_note); textSize = 11f; alpha = 0.7f; setPadding(0, px(10), 0, 0)
+                  })'''
+          button = '''        column.addView(android.widget.Button(activity).apply {
+                      text = "KOX LIVE SHADER"
+                      setOnClickListener { KoxLiveShader.show(activity) }
+                  })
+          ''' + note
+          if qs.count(note) != 1:
+              raise SystemExit("KOX LIVE SHADER Quick Graphics anchor mismatch")
+          quick.write_text(qs.replace(note, button))
+          print("KOX LIVE SHADER runtime, GLSL compiler and in-game controls installed.")
+          PY
+
       - name: Recompile PES2018 XEX and build native ARM64 library
         working-directory: upstream
         env:
