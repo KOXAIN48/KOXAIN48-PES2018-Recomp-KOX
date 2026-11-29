@@ -1521,7 +1521,7 @@ jobs:
           quick = Path("android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt")
           qs = quick.read_text()
           note = '''        column.addView(TextView(activity).apply {
-                      setText(R.string.qg_note); textSize = 11f; alpha = 0.7f; setPadding(0, px(10), 0, 0)
+                      setText(R.string.qg_note); textSize = 11f; setTextColor(Color.rgb(93, 107, 134)); alpha = 1f; setPadding(0, px(10), 0, 0)
                   })'''
           button = '''        column.addView(android.widget.Button(activity).apply {
                       text = "KOX LIVE SHADER"
