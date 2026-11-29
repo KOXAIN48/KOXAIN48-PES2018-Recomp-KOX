@@ -150,7 +150,7 @@ namespace
         return end == value.c_str() ? fallback : parsed;
     }
 
-    bool Compile(glslang::EShLanguage stage, const std::string& source,
+    bool Compile(EShLanguage stage, const std::string& source,
                  std::vector<uint32_t>& spirv, std::string& error)
     {
         const char* text = source.c_str();
@@ -160,7 +160,7 @@ namespace
         shader.setEnvInput(glslang::EShSourceGlsl, stage, glslang::EShClientVulkan, 100);
         shader.setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
         shader.setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
-        const EShMessages messages = EShMsgSpvRules | EShMsgVulkanRules;
+        const glslang::EShMessages messages = glslang::EShMsgSpvRules | glslang::EShMsgVulkanRules;
         if (!shader.parse(GetDefaultResources(), 450, false, messages))
         {
             error = shader.getInfoLog();
@@ -357,7 +357,7 @@ void main() {
 })glsl";
         std::vector<uint32_t> vertexCode;
         std::string error;
-        if (!Compile(glslang::EShLangVertex, vertexSource, vertexCode, error))
+        if (!Compile(EShLangVertex, vertexSource, vertexCode, error))
         {
             LOGW("KOX shader: built-in vertex compile failed: %s", error.c_str());
             return false;
@@ -527,7 +527,7 @@ void main() {
             pass.spec = spec;
             std::vector<uint32_t> code;
             std::string error;
-            if (!Compile(glslang::EShLangFragment, spec.fragmentSource, code, error))
+            if (!Compile(EShLangFragment, spec.fragmentSource, code, error))
             {
                 LOGW("KOX shader: %s compile failed: %s", spec.id.c_str(), error.c_str());
                 DestroyPasses();
