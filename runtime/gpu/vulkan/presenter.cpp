@@ -567,11 +567,20 @@ namespace
         // Use the actual source rectangle's aspect. DrawPicture crops for an explicit
         // PES17_ASPECT before calling Letterbox, so independent internal X/Y scaling
         // never stretches the source image during presentation.
-        const uint64_t byWidth = uint64_t(g.extent.width) * frameHeight;
-        const uint64_t byHeight = uint64_t(g.extent.height) * frameWidth;
+        // PES17_ASPECT widens the game's camera at the same time. Keep the
+        // complete 1280x720 source (including HUD) and fit it to that aspect;
+        // cropping source height here would cut the top/bottom a second time.
+        const double requestedAspect = env::Real("PES17_ASPECT", double(frameWidth) / double(frameHeight));
+        const double targetAspect = (requestedAspect >= 1.0 && requestedAspect <= 3.0)
+            ? requestedAspect : double(frameWidth) / double(frameHeight);
+        const uint64_t byWidth = uint64_t(g.extent.width) * 1000000ull;
+        const uint64_t byHeight = uint64_t(g.extent.height) * 1000000ull;
         uint32_t width = g.extent.width, height = g.extent.height;
-        if (byWidth > byHeight) width = uint32_t(byHeight / frameHeight);   // wider than the frame
-        else height = uint32_t(byWidth / frameWidth);                       // taller than the frame
+        const double windowAspect = double(g.extent.width) / double(g.extent.height);
+        if (windowAspect > targetAspect)
+            width = std::max(1u, uint32_t(double(g.extent.height) * targetAspect + 0.5));
+        else
+            height = std::max(1u, uint32_t(double(g.extent.width) / targetAspect + 0.5));
         width = std::max(width, 1u);
         height = std::max(height, 1u);
         from = { int32_t((g.extent.width - width) / 2), int32_t((g.extent.height - height) / 2), 0 };
@@ -879,25 +888,10 @@ namespace
         // paints over the middle, which is cheaper than working out the bars.
         if (!width || !height) return;
 
-        // Crop the source around its centre when an explicit display aspect is
-        // requested. Scaling X and Y independently changes source dimensions;
-        // stretching the destination to PES17_ASPECT would distort the picture.
-        uint32_t sourceX = 0, sourceY = 0, sourceWidth = width, sourceHeight = height;
-        const double requestedAspect = env::Real("PES17_ASPECT");
-        if (requestedAspect >= 1.0 && requestedAspect <= 3.0)
-        {
-            const double sourceAspect = double(width) / double(height);
-            if (requestedAspect > sourceAspect)
-            {
-                sourceHeight = std::max(1u, uint32_t(double(width) / requestedAspect + 0.5));
-                sourceY = 0; // Keep the top HUD/scoreboard visible; trim the excess height from the bottom.
-            }
-            else if (requestedAspect < sourceAspect)
-            {
-                sourceWidth = std::max(1u, uint32_t(double(height) * requestedAspect + 0.5));
-                sourceX = (width - sourceWidth) / 2;
-            }
-        }
+        // Keep the complete source frame. The game's camera is widened by
+        // PES17_ASPECT, so fitting the full 16:9 frame to that display aspect
+        // restores the intended field of view without trimming top or bottom.
+        const uint32_t sourceX = 0, sourceY = 0, sourceWidth = width, sourceHeight = height;
 
         VkImageBlit blit{};
         blit.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
