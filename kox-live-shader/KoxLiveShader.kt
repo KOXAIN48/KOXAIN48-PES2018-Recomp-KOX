@@ -51,9 +51,8 @@ object KoxLiveShader {
             val output = StringBuilder()
             output.append("enabled=").append(if (settings.enabled) "1" else "0").append('\n')
             output.append("chain=").append(settings.chain.joinToString(",")).append('\n')
-            for (id in settings.chain) {
+            for ((id, values) in settings.values) {
                 output.append('\n').append('[').append(id).append("]\n")
-                val values = settings.values[id.lowercase()].orEmpty()
                 for ((key, value) in values) output.append(key).append('=').append(value).append('\n')
             }
             val temporary = File(configFile.parentFile, "shader_settings.ini.tmp")
