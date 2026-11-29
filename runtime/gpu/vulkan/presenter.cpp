@@ -564,10 +564,7 @@ namespace
     // is shown at it rather than at its own 16:9.
     void Letterbox(uint32_t frameWidth, uint32_t frameHeight, VkOffset3D& from, VkOffset3D& to)
     {
-        // Use the actual source rectangle's aspect. DrawPicture crops for an explicit
-        // PES17_ASPECT before calling Letterbox, so independent internal X/Y scaling
-        // never stretches the source image during presentation.
-        // PES17_ASPECT widens the game's camera at the same time. Keep the
+        // The camera is widened to PES17_ASPECT. Keep the
         // complete 1280x720 source (including HUD) and fit it to that aspect;
         // cropping source height here would cut the top/bottom a second time.
         const double requestedAspect = env::Real("PES17_ASPECT", double(frameWidth) / double(frameHeight));
