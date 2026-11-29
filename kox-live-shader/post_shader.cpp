@@ -76,6 +76,7 @@ namespace
     {
         bool tried = false, ready = false, enabled = false, compilerReady = false;
         VkDevice device = VK_NULL_HANDLE;
+        VkPhysicalDevice physical = VK_NULL_HANDLE;
         VkSampler sampler = VK_NULL_HANDLE;
         VkDescriptorSetLayout setLayout = VK_NULL_HANDLE;
         VkDescriptorPool pool = VK_NULL_HANDLE;
