@@ -59,6 +59,7 @@ std::string vk::PresenterReport() { return "presenter: none (headless build)\n";
 #include "loader.h"
 #include "util.h"
 #include "upscaler.h"
+#include "post_shader.h"
 #include "framegen.h"
 
 namespace
@@ -913,6 +914,13 @@ namespace
         const uint32_t pictureHeight = uint32_t(blit.dstOffsets[1].y - blit.dstOffsets[0].y);
         const bool fullSource = sourceX == 0 && sourceY == 0 &&
                                 sourceWidth == width && sourceHeight == height;
+        // External GLSL effects run on the complete game frame before FSR and
+        // the final display blit. A disabled/invalid chain leaves the original untouched.
+        if (fullSource) {
+            const VkImage processed = vk::post_shader::Record(
+                g.device, g.physical, frame.commands, g.frameIndex, picture, width, height);
+            if (processed) picture = processed;
+        }
         const VkImage upscaled = (fullSource && vk::upscale::Enabled())
             ? vk::upscale::Record(g.device, g.physical, frame.commands, g.frameIndex, picture,
                                   width, height, pictureWidth, pictureHeight)
@@ -1096,6 +1104,7 @@ namespace
             vkDeviceWaitIdle(g.device);
             DestroyOverlay();
             vk::upscale::Destroy(g.device);
+            vk::post_shader::Destroy(g.device);
             vk::framegen::Destroy(g.device);
             for (auto& frame : g.frames)
             {
