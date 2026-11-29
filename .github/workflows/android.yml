@@ -1520,17 +1520,16 @@ jobs:
           # Expose the live editor from the in-game Graphics pause dialog.
           quick = Path("android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt")
           qs = quick.read_text()
-          note = '''        column.addView(TextView(activity).apply {
-                      setText(R.string.qg_note); textSize = 11f; setTextColor(Color.rgb(93, 107, 134)); alpha = 1f; setPadding(0, px(10), 0, 0)
-                  })'''
+          import re
           button = '''        column.addView(android.widget.Button(activity).apply {
                       text = "KOX LIVE SHADER"
                       setOnClickListener { KoxLiveShader.show(activity) }
-                  })
-          ''' + note
-          if qs.count(note) != 1:
-              raise SystemExit("KOX LIVE SHADER Quick Graphics anchor mismatch")
-          quick.write_text(qs.replace(note, button))
+                  })'''
+          pattern = r'(?m)^        column\\.addView\\(TextView\\(activity\\)\\.apply \\{\\n            setText\\(R\\.string\\.qg_note\\);[^\\n]*\\n        \\}\\)'
+          qs, count = re.subn(pattern, lambda match: button + "\\n" + match.group(0), qs)
+          if count != 1:
+              raise SystemExit(f"KOX LIVE SHADER Quick Graphics anchor mismatch: {count}")
+          quick.write_text(qs)
           print("KOX LIVE SHADER runtime, GLSL compiler and in-game controls installed.")
           PY
 
