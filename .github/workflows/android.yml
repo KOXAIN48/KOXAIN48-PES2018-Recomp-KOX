@@ -333,7 +333,7 @@ jobs:
           rs = strings.read_text()
           old_scene = '<string name="qg_scene">Scene resolution: %1$d%%</string>'
           new_scene = '<string name="qg_scene">Match render quality: %1$d%%</string>'
-          old_scale = '<string name="qg_scale">Internal resolution: %1$dx (1x = 1356x610; 2x = 1600x720; 3x = 1920x1080)</string>'
+          old_scale = '<string name="qg_scale">Internal resolution: %1$dx (1x = 1280x720; 2x or 3x for powerful GPUs)</string>'
           new_scale = '<string name="qg_scale">Internal render multiplier: %1$dx (1x = 1356x610; 2x = 1600x720; 3x = 1920x1080)</string>'
           if rs.count(old_scene) != 1 or rs.count(old_scale) != 1:
               raise SystemExit("Graphics render labels patch guard failed")
