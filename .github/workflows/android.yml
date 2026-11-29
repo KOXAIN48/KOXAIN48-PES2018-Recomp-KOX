@@ -1525,8 +1525,8 @@ jobs:
                       text = "KOX LIVE SHADER"
                       setOnClickListener { KoxLiveShader.show(activity) }
                   })'''
-          pattern = r'(?m)^        column\\.addView\\(TextView\\(activity\\)\\.apply \\{\\n            setText\\(R\\.string\\.qg_note\\);[^\\n]*\\n        \\}\\)'
-          qs, count = re.subn(pattern, lambda match: button + "\\n" + match.group(0), qs)
+          pattern = r'(?m)^        column\.addView\(TextView\(activity\)\.apply \{\n            setText\(R\.string\.qg_note\);[^\n]*\n        \}\)'
+          qs, count = re.subn(pattern, lambda match: button + "\n" + match.group(0), qs)
           if count != 1:
               raise SystemExit(f"KOX LIVE SHADER Quick Graphics anchor mismatch: {count}")
           quick.write_text(qs)
