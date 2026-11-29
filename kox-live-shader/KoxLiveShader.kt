@@ -75,7 +75,7 @@ object KoxLiveShader {
             }
             column.addView(enabled)
             column.addView(TextView(activity).apply {
-                text = "Folder shader: \${shaderRoot.absolutePath}"
+                text = "Folder shader: ${shaderRoot.absolutePath}"
                 textSize = 11f
                 alpha = 0.7f
                 setPadding(0, 6, 0, 10)
@@ -103,7 +103,7 @@ object KoxLiveShader {
                     gravity = Gravity.CENTER_VERTICAL
                 }
                 val check = CheckBox(activity).apply {
-                    text = if (selected) "\${settings.chain.indexOf(shader.id) + 1}. \${shader.name}" else shader.name
+                    text = if (selected) "${settings.chain.indexOf(shader.id) + 1}. ${shader.name}" else shader.name
                     isChecked = selected
                     setOnCheckedChangeListener { _, checked ->
                         if (checked && !settings.chain.contains(shader.id)) settings.chain.add(shader.id)
@@ -151,7 +151,7 @@ object KoxLiveShader {
                         val steps = ((parameter.maximum - parameter.minimum) / parameter.step)
                             .roundToInt().coerceIn(1, 1000)
                         val label = TextView(activity).apply {
-                            text = "\${parameter.name}: %.3f".format(value)
+                            text = "${parameter.name}: %.3f".format(value)
                             textSize = 12f
                             setPadding(18, 4, 0, 0)
                         }
@@ -164,7 +164,7 @@ object KoxLiveShader {
                                     val updated = (parameter.minimum + progress * parameter.step)
                                         .coerceIn(parameter.minimum, parameter.maximum)
                                     values[key] = updated
-                                    label.text = "\${parameter.name}: %.3f".format(updated)
+                                    label.text = "${parameter.name}: %.3f".format(updated)
                                     save()
                                 }
                                 override fun onStartTrackingTouch(bar: SeekBar) = Unit
