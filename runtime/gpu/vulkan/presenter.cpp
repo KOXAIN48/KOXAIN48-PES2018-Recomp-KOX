@@ -573,8 +573,6 @@ namespace
         const double requestedAspect = env::Real("PES17_ASPECT", double(frameWidth) / double(frameHeight));
         const double targetAspect = (requestedAspect >= 1.0 && requestedAspect <= 3.0)
             ? requestedAspect : double(frameWidth) / double(frameHeight);
-        const uint64_t byWidth = uint64_t(g.extent.width) * 1000000ull;
-        const uint64_t byHeight = uint64_t(g.extent.height) * 1000000ull;
         uint32_t width = g.extent.width, height = g.extent.height;
         const double windowAspect = double(g.extent.width) / double(g.extent.height);
         if (windowAspect > targetAspect)
