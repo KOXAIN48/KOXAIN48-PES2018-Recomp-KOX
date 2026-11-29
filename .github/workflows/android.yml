@@ -1480,7 +1480,7 @@ jobs:
           # Compile user GLSL to Vulkan SPIR-V at runtime; no per-shader APK rebuild.
           cmake = Path("CMakeLists.txt")
           source = cmake.read_text()
-          anchor = 'if(ANDROID)\n    add_library(pes17 SHARED \${RUNTIME_SOURCES}'
+          anchor = 'if(ANDROID)\n    add_library(pes17 SHARED ${RUNTIME_SOURCES}'
           dependency = '''if(ANDROID)
               include(FetchContent)
               set(CMAKE_POSITION_INDEPENDENT_CODE ON)
