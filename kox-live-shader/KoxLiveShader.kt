@@ -42,7 +42,7 @@ object KoxLiveShader {
         background = GradientDrawable().apply {
             cornerRadius = 10f
             setColor(BUTTON)
-            setStroke(1, 0x553FFFFFF.toInt())
+            setStroke(1, 0x55FFFFFF.toInt())
         }
         setPadding(14, 6, 14, 6)
     }
