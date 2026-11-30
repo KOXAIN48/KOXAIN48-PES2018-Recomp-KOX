@@ -1521,14 +1521,26 @@ jobs:
           quick = Path("android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt")
           qs = quick.read_text()
           import re
-          button = '''        column.addView(android.widget.Button(activity).apply {
+          button = '''        lateinit var quickGraphicsDialog: AlertDialog
+          column.addView(android.widget.Button(activity).apply {
                       text = "KOX LIVE SHADER"
-                      setOnClickListener { KoxLiveShader.show(activity) }
+                      setOnClickListener {
+                          quickGraphicsDialog.dismiss()
+                          KoxLiveShader.show(activity)
+                      }
                   })'''
+          # Import AlertDialog for the local dialog reference.
+          if "import androidx.appcompat.app.AlertDialog" not in qs:
+              qs = qs.replace("import android.app.Activity", "import android.app.Activity\\nimport androidx.appcompat.app.AlertDialog")
           pattern = r'(?m)^        column\.addView\(TextView\(activity\)\.apply \{\n            setText\(R\.string\.qg_note\);[^\n]*\n        \}\)'
           qs, count = re.subn(pattern, lambda match: button + "\n" + match.group(0), qs)
           if count != 1:
               raise SystemExit(f"KOX LIVE SHADER Quick Graphics anchor mismatch: {count}")
+          old_show = '.setOnDismissListener { onClose() }\\n            .show()'
+          new_show = '.setOnDismissListener { onClose() }\\n            .create().also { quickGraphicsDialog = it }.show()'
+          if qs.count(old_show) != 1:
+              raise SystemExit("QuickGraphics dialog capture anchor mismatch")
+          qs = qs.replace(old_show, new_show)
           quick.write_text(qs)
           print("KOX LIVE SHADER runtime, GLSL compiler and in-game controls installed.")
           PY
