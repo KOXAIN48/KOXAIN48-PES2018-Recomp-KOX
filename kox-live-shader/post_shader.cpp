@@ -160,7 +160,7 @@ namespace
         shader.setEnvInput(glslang::EShSourceGlsl, stage, glslang::EShClientVulkan, 100);
         shader.setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
         shader.setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
-        const EShMessages messages = EShMsgSpvRules | EShMsgVulkanRules;
+        const EShMessages messages = static_cast<EShMessages>(EShMsgSpvRules | EShMsgVulkanRules);
         if (!shader.parse(GetDefaultResources(), 450, false, messages))
         {
             error = shader.getInfoLog();
