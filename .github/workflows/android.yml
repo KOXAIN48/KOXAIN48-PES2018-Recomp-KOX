@@ -70,7 +70,7 @@ jobs:
           p = Path("android/app/src/main/java/com/pes2017/recomp/DeviceProfile.kt")
           s = p.read_text()
           old = "Tier.MEDIUM -> Preset(75, multisampling = true, fsr = true, fpsLimit = 60, lowMemory = false, heatScale = true, loadScale = false)"
-          new = "Tier.MEDIUM -> Preset(75, multisampling = true, fsr = true, fpsLimit = 60, lowMemory = false, heatScale = false, loadScale = false)"
+          new = "Tier.MEDIUM -> Preset(75, multisampling = true, fsr = false, fpsLimit = 60, lowMemory = false, heatScale = false, loadScale = false)"
           if s.count(old) != 1:
               raise SystemExit("Patch guard failed: expected exactly one Medium preset line")
           p.write_text(s.replace(old, new))
