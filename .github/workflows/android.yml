@@ -496,7 +496,7 @@ jobs:
 
           # Verify all KOX patches are present before compiling.
           checks = {
-              "Dynamic scaling disabled for render-bug isolation": "heatScale = false, loadScale = false" in (root / "android/app/src/main/java/com/pes2017/recomp/DeviceProfile.kt").read_text(),
+              "Original Mali scaling preset restored": "heatScale = true, loadScale = false" in (root / "android/app/src/main/java/com/pes2017/recomp/DeviceProfile.kt").read_text(),
               "12 GB texture range": "R.id.texture_label, 96," in settings.read_text() and ".coerceIn(1, 96)" in settings.read_text(),
               "refresh rate preference": "var displayRefreshRate: Int" in prefs.read_text(),
               "refresh rate selector": "Lock Display Refresh Rate" in settings.read_text(),
