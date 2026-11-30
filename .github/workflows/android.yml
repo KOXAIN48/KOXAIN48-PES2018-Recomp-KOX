@@ -1040,6 +1040,9 @@ jobs:
                   item("⚙  Graphics & Performance") {
                       QuickGraphics.show(this, prefs, onApply = { quit() }, onClose = { goFullscreen() })
                   }
+                  item("✦  KOX LIVE SHADER") {
+                      KoxLiveShader.show(this)
+                  }
                   item("▣  Performance HUD") {
                       if (::statsText.isInitialized) statsText.performLongClick()
                   }
@@ -1517,33 +1520,8 @@ jobs:
               raise SystemExit("KOX shader glslang link anchor mismatch")
           cmake.write_text(source.replace(link_anchor, link_block))
 
-          # Expose the live editor from the in-game Graphics pause dialog.
-          quick = Path("android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt")
-          qs = quick.read_text()
-          import re
-          button = '''        lateinit var quickGraphicsDialog: AlertDialog
-          column.addView(android.widget.Button(activity).apply {
-                      text = "KOX LIVE SHADER"
-                      setOnClickListener {
-                          quickGraphicsDialog.dismiss()
-                          KoxLiveShader.show(activity)
-                      }
-                  })'''
-          # Import AlertDialog for the local dialog reference.
-          if "import androidx.appcompat.app.AlertDialog" not in qs:
-              qs = qs.replace("import android.app.Activity", "import android.app.Activity\nimport androidx.appcompat.app.AlertDialog")
-          pattern = r'(?m)^        column\.addView\(TextView\(activity\)\.apply \{\n            setText\(R\.string\.qg_note\);[^\n]*\n        \}\)'
-          qs, count = re.subn(pattern, lambda match: button + "\n" + match.group(0), qs)
-          if count != 1:
-              raise SystemExit(f"KOX LIVE SHADER Quick Graphics anchor mismatch: {count}")
-          old_show = '.setOnDismissListener { onClose() }\n            .show()'
-          new_show = '.setOnDismissListener { onClose() }\n            .create().also { quickGraphicsDialog = it }.show()'
-          if qs.count(old_show) != 1:
-              raise SystemExit("QuickGraphics dialog capture anchor mismatch")
-          qs = qs.replace(old_show, new_show)
-          quick.write_text(qs)
-          print("KOX LIVE SHADER runtime, GLSL compiler and in-game controls installed.")
-          PY
+          print("KOX LIVE SHADER runtime is injected; entry point is KOX FEATURES sidebar.")
+          PYY
 
       - name: Recompile PES2018 XEX and build native ARM64 library
         working-directory: upstream
