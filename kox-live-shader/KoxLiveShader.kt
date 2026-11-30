@@ -1,7 +1,13 @@
 package com.pes2017.recomp
 
 import android.app.Activity
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
@@ -25,6 +31,27 @@ object KoxLiveShader {
         val values: MutableMap<String, MutableMap<String, Float>> = mutableMapOf(),
     )
 
+    private const val TEXT = 0xFFF5F7FF.toInt()
+    private const val MUTED = 0xFFCED5E4.toInt()
+    private const val BUTTON = 0xAA35383F.toInt()
+    private const val ACCENT = 0xFFFFC400.toInt()
+
+    private fun makeButton(activity: Activity, label: String): Button = Button(activity).apply {
+        text = label
+        setTextColor(TEXT)
+        background = GradientDrawable().apply {
+            cornerRadius = 10f
+            setColor(BUTTON)
+            setStroke(1, 0x553FFFFFF.toInt())
+        }
+        setPadding(14, 6, 14, 6)
+    }
+
+    private fun readable(text: TextView, color: Int = TEXT) {
+        text.setTextColor(color)
+        text.setShadowLayer(3f, 1f, 1f, Color.BLACK)
+    }
+
     fun show(activity: Activity) {
         val base = File(activity.getExternalFilesDir(null) ?: activity.filesDir, "PES2018")
         val shaderRoot = File(base, "SHADERS")
@@ -33,14 +60,34 @@ object KoxLiveShader {
         configFile.parentFile?.mkdirs()
         if (!configFile.exists()) configFile.writeText("enabled=0\nchain=\n")
 
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 8, 12, 8)
+            setBackgroundColor(Color.TRANSPARENT)
+        }
+        val header = TextView(activity).apply {
+            text = "KOX LIVE SHADER  •  GESER UNTUK PINDAH"
+            textSize = 18f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(10, 8, 10, 12)
+            readable(this)
+        }
+        root.addView(header)
         val column = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 8, 18, 8)
+            setPadding(8, 4, 8, 4)
+            setBackgroundColor(Color.TRANSPARENT)
         }
-        val scroll = ScrollView(activity).apply { addView(column) }
+        val scroll = ScrollView(activity).apply {
+            isFillViewport = false
+            addView(column)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
         val dialog = AlertDialog.Builder(activity)
-            .setTitle("KOX LIVE SHADER")
-            .setView(scroll)
+            .setView(root)
             .setPositiveButton("TUTUP", null)
             .create()
 
@@ -67,6 +114,7 @@ object KoxLiveShader {
             column.removeAllViews()
             val enabled = SwitchCompat(activity).apply {
                 text = "Aktifkan shader"
+                setTextColor(TEXT)
                 isChecked = settings.enabled
                 setOnCheckedChangeListener { _, checked ->
                     settings.enabled = checked
@@ -77,11 +125,10 @@ object KoxLiveShader {
             column.addView(TextView(activity).apply {
                 text = "Folder shader: ${shaderRoot.absolutePath}"
                 textSize = 11f
-                alpha = 0.7f
+                readable(this, MUTED)
                 setPadding(0, 6, 0, 10)
             })
-            column.addView(Button(activity).apply {
-                text = "SCAN ULANG SHADER"
+            column.addView(makeButton(activity, "SCAN ULANG SHADER").apply {
                 setOnClickListener {
                     shaders = scan(shaderRoot)
                     render()
@@ -92,6 +139,7 @@ object KoxLiveShader {
                 column.addView(TextView(activity).apply {
                     text = "Belum ada shader. Buat folder di SHADERS berisi shader.ini dan fragment.glsl."
                     textSize = 13f
+                    readable(this)
                     setPadding(0, 12, 0, 12)
                 })
             }
@@ -104,6 +152,7 @@ object KoxLiveShader {
                 }
                 val check = CheckBox(activity).apply {
                     text = if (selected) "${settings.chain.indexOf(shader.id) + 1}. ${shader.name}" else shader.name
+                    setTextColor(TEXT)
                     isChecked = selected
                     setOnCheckedChangeListener { _, checked ->
                         if (checked && !settings.chain.contains(shader.id)) settings.chain.add(shader.id)
@@ -114,8 +163,7 @@ object KoxLiveShader {
                 }
                 row.addView(check, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 if (selected) {
-                    row.addView(Button(activity).apply {
-                        text = "↑"
+                    row.addView(makeButton(activity, "↑").apply {
                         isEnabled = settings.chain.indexOf(shader.id) > 0
                         setOnClickListener {
                             val index = settings.chain.indexOf(shader.id)
@@ -127,8 +175,7 @@ object KoxLiveShader {
                             }
                         }
                     })
-                    row.addView(Button(activity).apply {
-                        text = "↓"
+                    row.addView(makeButton(activity, "↓").apply {
                         isEnabled = settings.chain.indexOf(shader.id) < settings.chain.lastIndex
                         setOnClickListener {
                             val index = settings.chain.indexOf(shader.id)
@@ -153,11 +200,14 @@ object KoxLiveShader {
                         val label = TextView(activity).apply {
                             text = "${parameter.name}: %.3f".format(value)
                             textSize = 12f
+                            readable(this)
                             setPadding(18, 4, 0, 0)
                         }
                         val slider = SeekBar(activity).apply {
                             max = steps
                             progress = ((value - parameter.minimum) / parameter.step).roundToInt().coerceIn(0, steps)
+                            progressTintList = android.content.res.ColorStateList.valueOf(ACCENT)
+                            thumbTintList = android.content.res.ColorStateList.valueOf(ACCENT)
                             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                                 override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                                     if (!fromUser) return
@@ -180,13 +230,63 @@ object KoxLiveShader {
             column.addView(TextView(activity).apply {
                 text = "Perubahan disimpan otomatis dan diterapkan saat pertandingan berjalan. Maksimal 8 shader dalam satu chain."
                 textSize = 11f
-                alpha = 0.7f
+                readable(this, MUTED)
                 setPadding(0, 12, 0, 4)
             })
         }
 
         render()
         dialog.show()
+        dialog.window?.let { window ->
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            val display = activity.resources.displayMetrics
+            val width = (display.widthPixels * 0.88f).roundToInt()
+            val height = (display.heightPixels * 0.82f).roundToInt()
+            window.setLayout(width, height)
+            window.setGravity(Gravity.CENTER)
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+                setTextColor(TEXT)
+                background = GradientDrawable().apply {
+                    cornerRadius = 10f
+                    setColor(0xAA182C56.toInt())
+                    setStroke(1, ACCENT)
+                }
+            }
+
+            // Drag from the header. Keep the window inside the visible screen bounds.
+            header.setOnTouchListener(object : View.OnTouchListener {
+                var downX = 0f
+                var downY = 0f
+                var startX = 0
+                var startY = 0
+                override fun onTouch(view: View, event: MotionEvent): Boolean {
+                    when (event.action) {
+                        MotionEvent.ACTION_DOWN -> {
+                            downX = event.rawX
+                            downY = event.rawY
+                            startX = window.attributes.x
+                            startY = window.attributes.y
+                            return true
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val params = window.attributes
+                            val halfW = display.widthPixels / 2
+                            val halfH = display.heightPixels / 2
+                            params.x = (startX + (event.rawX - downX).roundToInt())
+                                .coerceIn(-halfW + width / 2, halfW - width / 2)
+                            params.y = (startY + (event.rawY - downY).roundToInt())
+                                .coerceIn(-halfH + height / 2, halfH - height / 2)
+                            window.attributes = params
+                            return true
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> return true
+                    }
+                    return false
+                }
+            })
+        }
     }
 
     private fun scan(root: File): List<Shader> {
