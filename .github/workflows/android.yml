@@ -1531,7 +1531,7 @@ jobs:
                   })'''
           # Import AlertDialog for the local dialog reference.
           if "import androidx.appcompat.app.AlertDialog" not in qs:
-              qs = qs.replace("import android.app.Activity", "import android.app.Activity\\nimport androidx.appcompat.app.AlertDialog")
+              qs = qs.replace("import android.app.Activity", "import android.app.Activity\nimport androidx.appcompat.app.AlertDialog")
           pattern = r'(?m)^        column\.addView\(TextView\(activity\)\.apply \{\n            setText\(R\.string\.qg_note\);[^\n]*\n        \}\)'
           qs, count = re.subn(pattern, lambda match: button + "\n" + match.group(0), qs)
           if count != 1:
