@@ -1521,7 +1521,7 @@ jobs:
           cmake.write_text(source.replace(link_anchor, link_block))
 
           print("KOX LIVE SHADER runtime is injected; entry point is KOX FEATURES sidebar.")
-          PYY
+          PY
 
       - name: Recompile PES2018 XEX and build native ARM64 library
         working-directory: upstream
