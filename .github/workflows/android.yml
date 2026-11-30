@@ -1536,8 +1536,8 @@ jobs:
           qs, count = re.subn(pattern, lambda match: button + "\n" + match.group(0), qs)
           if count != 1:
               raise SystemExit(f"KOX LIVE SHADER Quick Graphics anchor mismatch: {count}")
-          old_show = '.setOnDismissListener { onClose() }\\n            .show()'
-          new_show = '.setOnDismissListener { onClose() }\\n            .create().also { quickGraphicsDialog = it }.show()'
+          old_show = '.setOnDismissListener { onClose() }\n            .show()'
+          new_show = '.setOnDismissListener { onClose() }\n            .create().also { quickGraphicsDialog = it }.show()'
           if qs.count(old_show) != 1:
               raise SystemExit("QuickGraphics dialog capture anchor mismatch")
           qs = qs.replace(old_show, new_show)
