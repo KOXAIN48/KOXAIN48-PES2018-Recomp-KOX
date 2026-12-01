@@ -138,6 +138,10 @@ namespace
         // What each present showed, for PresenterReport: the frame through the upscaler, the frame
         // through the plain blit, a present with nothing to show, and frames let go unshown.
         std::atomic<uint64_t> upscaledPresents{ 0 }, blitPresents{ 0 }, emptyPresents{ 0 }, droppedFrames{ 0 };
+        // Last dimensions observed at the presentation boundary. This
+        // distinguishes a low-resolution render target from a scaling issue.
+        std::atomic<uint32_t> lastSourceWidth{ 0 }, lastSourceHeight{ 0 };
+        std::atomic<uint32_t> lastOutputWidth{ 0 }, lastOutputHeight{ 0 };
 
         // The frames the renderer has finished and the window has not shown
         // yet, oldest first. Each is shown once, in order: the window used to
@@ -912,6 +916,10 @@ namespace
         // is off or cannot run.
         const uint32_t pictureWidth = uint32_t(blit.dstOffsets[1].x - blit.dstOffsets[0].x);
         const uint32_t pictureHeight = uint32_t(blit.dstOffsets[1].y - blit.dstOffsets[0].y);
+        g.lastSourceWidth.store(width, std::memory_order_relaxed);
+        g.lastSourceHeight.store(height, std::memory_order_relaxed);
+        g.lastOutputWidth.store(pictureWidth, std::memory_order_relaxed);
+        g.lastOutputHeight.store(pictureHeight, std::memory_order_relaxed);
         const bool fullSource = sourceX == 0 && sourceY == 0 &&
                                 sourceWidth == width && sourceHeight == height;
         // External GLSL effects run on the complete game frame before FSR and
@@ -1540,6 +1548,12 @@ std::string vk::PresenterReport()
         g.nominalNs / 1e6, int(g.exactRate), g.periodNs / 1e6, (unsigned long long)g.shownOnTime,
         (unsigned long long)g.stretched, (unsigned long long)g.behindCount[0], (unsigned long long)g.behindCount[1],
         (unsigned long long)g.behindCount[2], (unsigned long long)g.behindCount[3]);
+    add("frame dimensions: source %ux%u -> display image %ux%u (swapchain %ux%u)\n",
+        g.lastSourceWidth.load(std::memory_order_relaxed),
+        g.lastSourceHeight.load(std::memory_order_relaxed),
+        g.lastOutputWidth.load(std::memory_order_relaxed),
+        g.lastOutputHeight.load(std::memory_order_relaxed),
+        g.extent.width, g.extent.height);
     add("upscaler: %s now\n", vk::upscale::Enabled() ? "on" : "off");
     add("framegen: %s now, %llu frames made\n", vk::framegen::Wanted(frame_rate::Limit(), g.periodNs) ? "on" : "off",
         (unsigned long long)vk::framegen::MadeFrames());
