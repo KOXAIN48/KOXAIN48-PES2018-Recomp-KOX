@@ -59,7 +59,10 @@ def convert(source, vertex):
     if re.search(r"\btexture2D\s*\(",s): return None,"unsupported texture sampler"
     ini=["[Shader]","Name=Converted PPSSPP shader","Fragment=fragment.glsl",""]
     if controls:
-        ini += ["[Parameters]"]+[f"{n}={v:g},0.0,4.0,0.01" for n,v in controls]
+        ini += ["[Parameters]"]
+        for n,v in controls:
+            lo=min(0.0,v*2.0); hi=max(4.0,v*2.0,v+1.0)
+            ini.append(f"{n}={v:g},{lo:g},{hi:g},0.01")
     return HEADER+s+"\n","\n".join(ini)
 
 def main():
