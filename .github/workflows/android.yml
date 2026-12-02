@@ -1541,6 +1541,21 @@ jobs:
           cp "$NDK_LIBCXX" prebuilt/arm64-v8a/libc++_shared.so
           echo "Packaged libc++_shared.so alongside libpes17.so"
 
+      - name: Brand launcher header as KOX MOD
+        working-directory: upstream/android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/pes2017/recomp/MainActivity.kt")
+          s = p.read_text()
+          old = "            versionTag.text = getString(R.string.version_tag, name, code)"
+          new = '            versionTag.text = "KOX MOD"'
+          if s.count(old) != 1:
+              raise SystemExit("KOX MOD launcher branding anchor mismatch")
+          p.write_text(s.replace(old, new))
+          print("Launcher top-right build label is now KOX MOD.")
+          PY
+
       - name: Test KOX DpFileList composer
         working-directory: upstream/android
         run: |
