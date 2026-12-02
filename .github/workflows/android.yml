@@ -1550,9 +1550,9 @@ jobs:
       - name: Build release APK
         working-directory: upstream/android
         env:
-          PES17_VERSION_NAME: 0.3.2-kox
-          PES17_VERSION_CODE: '29'
-          PES17_BUILD_SHA: kox-output-resolution-diagnostics
+          PES17_VERSION_NAME: KOX MOD
+          PES17_VERSION_CODE: '30'
+          PES17_BUILD_SHA: KOX MOD EDITION
           PES17_BUILD_STAMP: ${{ github.run_number }}
           PES17_NDK_VERSION: 28.2.13676358
           PES17_NATIVE_OPTIMISATION: -O2
