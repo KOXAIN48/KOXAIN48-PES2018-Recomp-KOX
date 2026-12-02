@@ -241,10 +241,12 @@ object KoxLiveShader {
             window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             val display = activity.resources.displayMetrics
-            val width = (display.widthPixels * 0.88f).roundToInt()
-            val height = (display.heightPixels * 0.82f).roundToInt()
+            val density = display.density
+            // Match the compact left KOX slide-out menu instead of covering most of the game.
+            val width = (292f * density).roundToInt()
+            val height = WindowManager.LayoutParams.MATCH_PARENT
             window.setLayout(width, height)
-            window.setGravity(Gravity.CENTER)
+            window.setGravity(Gravity.START or Gravity.CENTER_VERTICAL)
             window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
                 setTextColor(TEXT)
