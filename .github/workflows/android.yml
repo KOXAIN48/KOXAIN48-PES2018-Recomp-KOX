@@ -691,9 +691,10 @@ jobs:
               raise SystemExit(f"Quick Graphics scene control enablement mismatch: {n_enabled}")
           old_live_scene = 'NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scene / 100f).toString())'
           new_live_scene = 'NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scale * v.scene / 100f).coerceIn(0.5f, 3.0f).toString())'
-          if qs.count(old_live_scene) != 1:
-              raise SystemExit("Quick Graphics live scene-scale anchor mismatch")
-          qs = qs.replace(old_live_scene, new_live_scene)
+          if qs.count(old_live_scene) == 1:
+              qs = qs.replace(old_live_scene, new_live_scene)
+          elif qs.count(new_live_scene) != 1:
+              raise SystemExit("Quick Graphics live scene-scale dispatch missing or duplicated")
           # Match the scale listener structurally instead of relying on indentation.
           scale_listener = qs.index("scale.setOnSeekBarChangeListener")
           fps_listener = qs.index("fps.setOnSeekBarChangeListener", scale_listener)
