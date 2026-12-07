@@ -539,6 +539,28 @@ jobs:
           cp "$NDK_LIBCXX" prebuilt/arm64-v8a/libc++_shared.so
           echo "Packaged libc++_shared.so alongside libpes17.so"
 
+      - name: Download Skip Replay libpes17.so from KOX Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/kox-skip-replay
+          gh release download skip-replay-lib \
+            --repo KOXAIN48/KOXAIN48-PES2018-Recomp-KOX \
+            --pattern libpes17.so \
+            --dir /tmp/kox-skip-replay
+          test -s /tmp/kox-skip-replay/libpes17.so
+          ACTUAL_SHA256=$(sha256sum /tmp/kox-skip-replay/libpes17.so | awk '{print $1}')
+          EXPECTED_SHA256=fd637a9145d5dd748b22ee4068def8522eb98098e20403f743271c59960d413f
+          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256" || {
+            echo "Skip Replay libpes17.so checksum mismatch"
+            exit 1
+          }
+          readelf -h /tmp/kox-skip-replay/libpes17.so | grep -q 'AArch64'
+          cp /tmp/kox-skip-replay/libpes17.so upstream/prebuilt/arm64-v8a/libpes17.so
+          echo "Skip Replay library installed in APK prebuilt directory."
+          echo "WARNING: this replaces the KOX-built native library; KOX-only native exports/features may be absent."
+
       - name: Build release APK
         working-directory: upstream/android
         env:
