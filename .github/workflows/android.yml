@@ -693,8 +693,13 @@ jobs:
           new_live_scene = 'NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scale * v.scene / 100f).coerceIn(0.5f, 3.0f).toString())'
           if qs.count(old_live_scene) == 1:
               qs = qs.replace(old_live_scene, new_live_scene)
-          elif qs.count(new_live_scene) != 1:
-              raise SystemExit("Quick Graphics live scene-scale dispatch missing or duplicated")
+          elif qs.count(new_live_scene) == 1:
+              pass  # Already patched by an earlier workflow stage.
+          elif qs.count(old_live_scene) == 0 and qs.count(new_live_scene) == 0:
+              pass  # Upstream QuickGraphics sends values through the relaunch intent;
+                    # the live scene-scale dispatch is inserted into the scale listener below.
+          else:
+              raise SystemExit("Quick Graphics scene-scale dispatch is duplicated")
           # Match the scale listener structurally instead of relying on indentation.
           scale_listener = qs.index("scale.setOnSeekBarChangeListener")
           fps_listener = qs.index("fps.setOnSeekBarChangeListener", scale_listener)
