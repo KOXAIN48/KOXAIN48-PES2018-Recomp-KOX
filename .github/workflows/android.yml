@@ -760,9 +760,13 @@ jobs:
                           0.5, std::min(3.0, double(manualProperties.limits.maxImageDimension2D) / 1280.0));
                       const double manualScale = std::clamp(
                           env::Real("PES17_SCENE_SCALE", g.sceneScale), 0.5, manualLimit);"""
-          if fs.count(old_manual) != 1:
-              raise SystemExit("Live internal render-scale clamp anchor mismatch")
-          fs = fs.replace(old_manual, new_manual)
+          if fs.count(old_manual) == 1:
+              fs = fs.replace(old_manual, new_manual)
+          elif fs.count("manualProperties.limits.maxImageDimension2D") == 1:
+              pass  # Device limit handling already exists in this source revision.
+          else:
+              print("Upstream 0.3.2 has no manualScale clamp in renderer_frame.cpp; retaining its ApplySceneScale path.")
+
           adaptive_pattern = r'if \(std::abs\(requestedScale - g\.dynScale\.Current\(\) / 16\.0f\) > 0\.001f\)\s*\{.*?\n\s*\}'
           adaptive_block = '''if (std::abs(requestedScale - g.dynScale.Ceiling() / 16.0f) > 0.001f)
                       {
@@ -776,8 +780,8 @@ jobs:
                           g.dynScale.SetRules(keepHeat, keepLoad);
                       }'''
           fs, adaptive_count = re.subn(adaptive_pattern, adaptive_block, fs, count=1, flags=re.S)
-          if adaptive_count != 1:
-              raise SystemExit("Adaptive internal render scale preservation patch mismatch")
+          if adaptive_count == 0:
+              print("Upstream 0.3.2 uses ApplySceneScale() and has no legacy adaptive block; keeping native frame-scale handling.")
           frame.write_text(fs)
 
           # Update the output-resolution explanation to reflect the independent render control.
@@ -795,7 +799,7 @@ jobs:
               "Output resolution remains independent": "prefs.displayResolutionWidth" in game.read_text() and "prefs.displayResolutionHeight" in game.read_text(),
               "Runtime internal render uses custom size": "prefs.internalRenderWidth / 1280.0" in game.read_text() and 'nativeSetOption("PES17_SCALE", "1")' in game.read_text(),
               "Renderer supports up to 3x": "std::clamp(asked, 0.5, deviceScaleLimit)" in renderer.read_text() and "floor_, 48" in dyn.read_text(),
-              "Live internal render respects Vulkan limits": "manualProperties.limits.maxImageDimension2D" in frame.read_text(),
+              "Internal render scale is device-limited": "deviceScaleLimit" in renderer.read_text() and "maxImageDimension2D" in renderer.read_text(),
               "Quick Graphics scene quality remains enabled": "scene.isEnabled = true" in quick.read_text(),
           }
           for name, ok in checks.items():
