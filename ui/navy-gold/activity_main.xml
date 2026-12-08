@@ -52,7 +52,8 @@
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.08"
-                tools:ignore="HardcodedText" />
+                tools:ignore="HardcodedText" android:visibility="gone"
+                />
         </LinearLayout>
 
         <LinearLayout
@@ -262,7 +263,8 @@
             android:textColor="@color/pes_muted"
             android:textSize="9sp"
             android:maxLines="1"
-            android:ellipsize="end" />
+            android:ellipsize="end" android:visibility="gone"
+                />
 
         <TextView
             android:id="@+id/credit_row"
@@ -273,6 +275,7 @@
             android:textColor="@color/pes_gold"
             android:textSize="8sp"
             android:letterSpacing="0.08"
-            tools:ignore="HardcodedText" />
+            tools:ignore="HardcodedText" android:visibility="gone"
+                />
     </LinearLayout>
 </FrameLayout>
