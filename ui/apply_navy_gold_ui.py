@@ -70,6 +70,59 @@ theme_text = theme_text.replace('<style name="Theme.PES17.Dialog" parent="Theme.
 theme_text = theme_text.replace('<item name="android:textColorSecondary">@color/pes_muted</item>', '<item name="android:textColorSecondary">@color/pes_muted</item>')
 themes.write_text(theme_text, encoding="utf-8")
 
+# Compact native settings typography and controls while preserving all IDs/actions.
+def compact_style(name, pairs):
+    global theme_text
+    pattern = r'(<style name="' + re.escape(name) + r'"[^>]*>)(.*?)(</style>)'
+    match = re.search(pattern, theme_text, re.S)
+    if not match:
+        raise SystemExit("Compact style missing: " + name)
+    body = match.group(2)
+    for old, new in pairs:
+        if old not in body:
+            raise SystemExit("Compact style anchor missing: " + name + " " + old)
+        body = body.replace(old, new)
+    theme_text = theme_text[:match.start()] + match.group(1) + body + match.group(3) + theme_text[match.end():]
+
+compact_style("SectionHeading", [
+    ('<item name="android:layout_marginTop">14dp</item>', '<item name="android:layout_marginTop">8dp</item>'),
+    ('<item name="android:textSize">13sp</item>', '<item name="android:textSize">11sp</item>'),
+    ('<item name="android:paddingStart">10dp</item>', '<item name="android:paddingStart">8dp</item>'),
+])
+compact_style("SettingLabel", [
+    ('<item name="android:paddingTop">7dp</item>', '<item name="android:paddingTop">4dp</item>'),
+    ('<item name="android:paddingBottom">5dp</item>', '<item name="android:paddingBottom">3dp</item>'),
+    ('<item name="android:textSize">14sp</item>', '<item name="android:textSize">12sp</item>'),
+])
+compact_style("SettingHint", [
+    ('<item name="android:paddingTop">2dp</item>', '<item name="android:paddingTop">1dp</item>'),
+    ('<item name="android:paddingBottom">4dp</item>', '<item name="android:paddingBottom">2dp</item>'),
+    ('<item name="android:textSize">11sp</item>', '<item name="android:textSize">10sp</item>'),
+])
+compact_style("SettingSwitch", [
+    ('<item name="android:paddingTop">7dp</item>', '<item name="android:paddingTop">4dp</item>'),
+    ('<item name="android:paddingBottom">5dp</item>', '<item name="android:paddingBottom">3dp</item>'),
+    ('<item name="android:textSize">14sp</item>', '<item name="android:textSize">12sp</item>'),
+])
+compact_style("SettingGroup", [
+    ('<item name="android:layout_marginTop">4dp</item>', '<item name="android:layout_marginTop">3dp</item>'),
+    ('<item name="android:padding">4dp</item>', '<item name="android:padding">3dp</item>'),
+])
+compact_style("TabEntry", [
+    ('<item name="android:minHeight">34dp</item>', '<item name="android:minHeight">30dp</item>'),
+    ('<item name="android:textSize">12sp</item>', '<item name="android:textSize">11sp</item>'),
+])
+compact_style("BackButton", [
+    ('<item name="android:minHeight">36dp</item>', '<item name="android:minHeight">32dp</item>'),
+    ('<item name="android:textSize">14sp</item>', '<item name="android:textSize">12sp</item>'),
+])
+compact_style("ActionButton", [
+    ('<item name="android:minHeight">48dp</item>', '<item name="android:minHeight">40dp</item>'),
+    ('<item name="android:textSize">13sp</item>', '<item name="android:textSize">12sp</item>'),
+])
+themes.write_text(theme_text, encoding="utf-8")
+
+
 # Guard the IDs that MainActivity wires to existing launcher actions.
 layout = (res / "layout" / "activity_main.xml").read_text(encoding="utf-8")
 required_ids = (
@@ -98,6 +151,15 @@ for name in ("activity_patches.xml", "activity_settings.xml"):
     }
     for old, new in replacements.items():
         page_text = page_text.replace(old, new)
+    page.write_text(page_text, encoding="utf-8")
+
+# Tighten page gutters on dense landscape screens without changing view IDs.
+for name in ("activity_patches.xml", "activity_settings.xml"):
+    page = res / "layout" / name
+    page_text = page.read_text(encoding="utf-8")
+    page_text = page_text.replace('android:layout_marginStart="16dp"', 'android:layout_marginStart="10dp"')
+    page_text = page_text.replace('android:layout_marginEnd="16dp"', 'android:layout_marginEnd="10dp"')
+    page_text = page_text.replace('android:layout_marginTop="10dp"', 'android:layout_marginTop="6dp"')
     page.write_text(page_text, encoding="utf-8")
 
 # Validate the real native control IDs required by each page. The HTML mockup's
