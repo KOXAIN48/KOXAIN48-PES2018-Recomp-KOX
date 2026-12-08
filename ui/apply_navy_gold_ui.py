@@ -21,6 +21,7 @@ if not manifest.is_file():
 copies = {
     source / "activity_main.xml": res / "layout" / "activity_main.xml",
     source / "activity_driver.xml": res / "layout" / "activity_driver.xml",
+    source / "view_back_bar.xml": res / "layout" / "view_back_bar.xml",
     source / "colors.xml": res / "values" / "colors.xml",
     source / "drawable" / "kox_glass_panel.xml": res / "drawable" / "kox_glass_panel.xml",
     source / "drawable" / "kox_gold_button.xml": res / "drawable" / "kox_gold_button.xml",
