@@ -65,7 +65,7 @@ theme_replacements = {
 }
 for old, new in theme_replacements.items():
     theme_text = theme_text.replace(old, new)
-theme_text = theme_text.replace('<style name="Theme.PES17.Dialog" parent="Theme.AppCompat.Light.Dialog.Alert">', '<style name="Theme.PES17.Dialog" parent="Theme.AppCompat.Light.Dialog.Alert">\\n        <item name="android:windowBackground">@drawable/kox_glass_panel</item>')
+theme_text = theme_text.replace('<style name="Theme.PES17.Dialog" parent="Theme.AppCompat.Light.Dialog.Alert">', '<style name="Theme.PES17.Dialog" parent="Theme.AppCompat.Dialog.Alert">')
 theme_text = theme_text.replace('<item name="android:textColorSecondary">@color/pes_muted</item>', '<item name="android:textColorSecondary">@color/pes_muted</item>')
 themes.write_text(theme_text, encoding="utf-8")
 
