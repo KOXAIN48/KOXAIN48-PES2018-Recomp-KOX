@@ -81,4 +81,22 @@ missing = [name for name in required_ids if f'@+id/{name}' not in layout]
 if missing:
     raise SystemExit("Launcher layout is missing required IDs: " + ", ".join(missing))
 
-print(f"KOX navy/gold UI installed: {len(copies)} resources; shared theme recolored; landscape activities updated: {count}.")
+# Patches, Settings and Graphics Driver are existing native Activities. Their
+# layouts must keep the shared KOX submenu header so BACK remains wired to the
+# original back_button ID; do not replace these screens with a WebView mock.
+for name in ("activity_patches.xml", "activity_settings.xml", "activity_driver.xml"):
+    page = res / "layout" / name
+    if not page.is_file():
+        raise SystemExit(f"Native submenu layout missing: {name}")
+    page_text = page.read_text(encoding="utf-8")
+    if '@layout/view_back_bar' not in page_text:
+        raise SystemExit(f"Native submenu header include missing: {name}")
+
+back_bar = (res / "layout" / "view_back_bar.xml").read_text(encoding="utf-8")
+if '@+id/back_button' not in back_bar or 'KOX MOD' not in back_bar:
+    raise SystemExit("KOX shared header must preserve back_button and KOX branding")
+
+print(
+    f"KOX navy/gold UI installed: {len(copies)} resources; "
+    f"native submenu routes preserved; landscape activities updated: {count}."
+)
