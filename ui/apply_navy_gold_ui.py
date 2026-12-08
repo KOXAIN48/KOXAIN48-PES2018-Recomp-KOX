@@ -26,6 +26,7 @@ copies = {
     source / "drawable" / "kox_glass_panel.xml": res / "drawable" / "kox_glass_panel.xml",
     source / "drawable" / "kox_gold_button.xml": res / "drawable" / "kox_gold_button.xml",
     source / "drawable" / "kox_navy_button.xml": res / "drawable" / "kox_navy_button.xml",
+    source / "drawable" / "bg_ticker.xml": res / "drawable" / "bg_ticker.xml",
     **{source / "drawable" / f"{name}.xml": res / "drawable" / f"{name}.xml" for name in (
         "bg_panel", "bg_panel_title", "bg_setting_group", "bg_setting_row",
         "bg_section_bar", "bg_button_action", "bg_button_danger",
@@ -122,6 +123,26 @@ compact_style("ActionButton", [
 ])
 themes.write_text(theme_text, encoding="utf-8")
 
+
+# Immersive full-screen launcher/settings pages: hide both Android system bars.
+# Keep transient swipe-to-reveal so users can still access system gestures.
+ui_insets = root / "android/app/src/main/java/com/pes2017/recomp/UiInsets.kt"
+if not ui_insets.is_file():
+    raise SystemExit("UiInsets.kt is missing")
+insets_text = ui_insets.read_text(encoding="utf-8")
+start = insets_text.index("fun Activity.applySystemBars(")
+replacement = """fun Activity.applySystemBars(lightIcons: Boolean = false) {
+    WindowCompat.setDecorFitsSystemWindows(window, true)
+    val controller = WindowInsetsControllerCompat(window, window.decorView)
+    controller.isAppearanceLightStatusBars = lightIcons
+    controller.isAppearanceLightNavigationBars = lightIcons
+    controller.systemBarsBehavior =
+        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    controller.hide(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
+}
+"""
+insets_text = insets_text[:start] + replacement
+ui_insets.write_text(insets_text, encoding="utf-8")
 
 # Guard the IDs that MainActivity wires to existing launcher actions.
 layout = (res / "layout" / "activity_main.xml").read_text(encoding="utf-8")
