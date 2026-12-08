@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_background">#0A1428</color>
+    <color name="pes_page">#0A1428</color>
+    <color name="pes_navy">#0A1428</color>
+    <color name="pes_blue">#F2C94C</color>
+    <color name="pes_red">#D34B5A</color>
+    <color name="pes_garnet">#7A2632</color>
+    <color name="pes_gold">#F2C94C</color>
+    <color name="pes_panel">#111E36</color>
+    <color name="pes_row">#162644</color>
+    <color name="pes_line">#7A6320</color>
+    <color name="pes_text">#FFFFFF</color>
+    <color name="pes_muted">#A8B8D0</color>
+    <color name="pes_on_dark">#FFFFFF</color>
+</resources>
