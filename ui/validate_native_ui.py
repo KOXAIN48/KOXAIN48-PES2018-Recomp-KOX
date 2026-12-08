@@ -28,7 +28,7 @@ for f in glob.glob(res + "/values*/*.xml"):
         elif t == "style":
             defs["style"].add(name); defs["style"].add(name.replace(".","_"))
         elif t in ("string-array","integer-array","array"): defs["array"].add(name)
-for kind, patterns in (("drawable",("drawable*","mipmap*")),("layout",("layout* ",)),("mipmap",("mipmap*",)),("xml",("xml",))):
+for kind, patterns in (("drawable",("drawable*",)),("layout",("layout*",)),("mipmap",("mipmap*",)),("xml",("xml",))):
     for pat in patterns:
         for f in glob.glob(res + "/" + pat + "/*"):
             defs[kind].add(os.path.splitext(os.path.basename(f))[0])
