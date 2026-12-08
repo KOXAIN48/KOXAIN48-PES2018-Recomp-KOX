@@ -508,8 +508,7 @@ import android.view.Gravity
 import android.view.ViewGroup
 
 internal fun styleKoxSideDialog(activity: Activity, dialog: Dialog) {
-    dialog.setOnShowListener {
-        val window = dialog.window ?: return@setOnShowListener
+        val window = dialog.window ?: return
         val density = activity.resources.displayMetrics.density
         val screenWidth = activity.resources.displayMetrics.widthPixels
         val panelWidth = (screenWidth * 0.42f).toInt().coerceAtLeast((280 * density).toInt())
@@ -527,7 +526,6 @@ internal fun styleKoxSideDialog(activity: Activity, dialog: Dialog) {
             (8 * density).toInt(), (10 * density).toInt(),
             (8 * density).toInt(), (10 * density).toInt()
         )
-    }
 }
 """, encoding="utf-8")
 
