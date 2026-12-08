@@ -269,10 +269,10 @@ pause_method = """    override fun onPause() {
     }
 
 """
-if (!main_text.includes("private fun setupLauncherBackgroundVideo()")) {
-    if (main_text.count(pause_anchor) !== 1) throw new Error("MainActivity video methods insertion anchor mismatch");
-    main_text = main_text.replace(pause_anchor, pause_method + pause_anchor);
-}
+if "private fun setupLauncherBackgroundVideo()" not in main_text:
+    if main_text.count(pause_anchor) != 1:
+        raise SystemExit("MainActivity video methods insertion anchor mismatch")
+    main_text = main_text.replace(pause_anchor, pause_method + pause_anchor)
 main_activity.write_text(main_text, encoding="utf-8")
 
 
