@@ -552,67 +552,69 @@ if "styleKoxSideDialog(activity, it)" not in qs:
 else:
     quick_count = qs.count("styleKoxSideDialog(activity, it)")
 
-# Give the Quick Graphics content itself the same KOX navy/gold palette,
-# not merely the outer AlertDialog window.
-if "column.setBackground" not in qs:
-    qs = qs.replace(
-        """val column = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(px(20), px(8), px(20), px(8))
-        }""",
-        """val column = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(px(20), px(8), px(20), px(8))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(17, 30, 52))
+# Give the Quick Graphics content itself the same KOX navy/gold palette.
+# Use line-level anchors so harmless upstream formatting changes do not abort the build.
+if "setColor(android.graphics.Color.rgb(17, 30, 52))" not in qs:
+    column_pattern = r'(setPadding\\(px\\(20\\), px\\(8\\), px\\(20\\), px\\(8\\)\\)\\n)(\\s*})'
+    column_block = r'''\\1            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.rgb(17, 30, 52))
                 cornerRadius = px(8).toFloat()
-                setStroke(px(1), Color.rgb(190, 151, 65))
+                setStroke(px(1), android.graphics.Color.rgb(190, 151, 65))
             }
-        }"""
-    )
-    qs = qs.replace(
-        """fun label(text: String) = TextView(activity).apply { this.text = text; textSize = 13f; setPadding(0, px(10), 0, 0) }""",
-        """fun label(text: String) = TextView(activity).apply {
-            this.text = text; textSize = 13f; setTextColor(Color.rgb(244, 239, 224))
+\\2'''
+    qs, column_count = re.subn(column_pattern, column_block, qs, count=1)
+    if column_count != 1:
+        raise SystemExit("Quick Graphics column background anchor mismatch")
+
+if "setTextColor(android.graphics.Color.rgb(244, 239, 224))" not in qs:
+    label_pattern = r'(?m)^        fun label\\(text: String\\) = TextView\\(activity\\)\\.apply \\{.*$'
+    label_block = '''        fun label(text: String) = TextView(activity).apply {
+            this.text = text; textSize = 13f
+            setTextColor(android.graphics.Color.rgb(244, 239, 224))
             setPadding(0, px(10), 0, 0)
-        }"""
-    )
-    qs = qs.replace(
-        """fun switch(text: String) = SwitchCompat(activity).apply { this.text = text; setPadding(0, px(6), 0, px(6)) }""",
-        """fun switch(text: String) = SwitchCompat(activity).apply {
-            this.text = text; setTextColor(Color.rgb(244, 239, 224))
+        }'''
+    qs, label_count = re.subn(label_pattern, lambda _: label_block, qs, count=1)
+    if label_count != 1:
+        raise SystemExit("Quick Graphics label anchor mismatch")
+
+switch_marker = "thumbTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(218, 178, 82))"
+if switch_marker not in qs:
+    switch_pattern = r'(?m)^        fun switch\\(text: String\\) = SwitchCompat\\(activity\\)\\.apply \\{.*$'
+    switch_block = '''        fun switch(text: String) = SwitchCompat(activity).apply {
+            this.text = text
+            setTextColor(android.graphics.Color.rgb(244, 239, 224))
             setPadding(0, px(6), 0, px(6))
-            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(218, 178, 82))
-            trackTintList = android.content.res.ColorStateList.valueOf(Color.rgb(93, 105, 119))
-        }"""
-    )
-    qs = qs.replace(
-        """RadioButton(activity).apply { text = tier.name.lowercase().replaceFirstChar { it.uppercase() }; id = View.generateViewId() }""",
-        """RadioButton(activity).apply {
+            thumbTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(218, 178, 82))
+            trackTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(93, 105, 119))
+        }'''
+    qs, switch_count = re.subn(switch_pattern, lambda _: switch_block, qs, count=1)
+    if switch_count != 1:
+        raise SystemExit("Quick Graphics switch anchor mismatch")
+
+radio_marker = "buttonTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(218, 178, 82))"
+if radio_marker not in qs:
+    radio_pattern = r'(?m)^            RadioButton\\(activity\\)\\.apply \\{.*$'
+    radio_block = '''            RadioButton(activity).apply {
                 text = tier.name.lowercase().replaceFirstChar { it.uppercase() }
-                setTextColor(Color.rgb(244, 239, 224))
-                buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(218, 178, 82))
+                setTextColor(android.graphics.Color.rgb(244, 239, 224))
+                buttonTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(218, 178, 82))
                 id = View.generateViewId()
-            }"""
+            }'''
+    qs, radio_count = re.subn(radio_pattern, lambda _: radio_block, qs, count=1)
+    if radio_count != 1:
+        raise SystemExit("Quick Graphics radio button anchor mismatch")
+
+if "setTextColor(android.graphics.Color.rgb(202, 208, 218))" not in qs:
+    qs, note_count = re.subn(
+        r'(?m)^            setText\\(R\\.string\\.qg_note\\); textSize = 11f; alpha = 0\\.7f; setPadding\\(0, px\\(10\\), 0, 0\\)$',
+        '            setText(R.string.qg_note); textSize = 11f; alpha = 0.78f\\n            setTextColor(android.graphics.Color.rgb(202, 208, 218)); setPadding(0, px(10), 0, 0)',
+        qs, count=1
     )
-    qs = qs.replace(
-        """column.addView(TextView(activity).apply {
-            setText(R.string.qg_note); textSize = 11f; alpha = 0.7f; setPadding(0, px(10), 0, 0)
-        })""",
-        """column.addView(TextView(activity).apply {
-            setText(R.string.qg_note); textSize = 11f; alpha = 0.78f
-            setTextColor(Color.rgb(202, 208, 218)); setPadding(0, px(10), 0, 0)
-        })"""
-    )
-    qs = qs.replace(
-        """AlertDialog.Builder(activity)
-            .setTitle(R.string.qg_title)""",
-        """AlertDialog.Builder(activity)
-            .setTitle(R.string.qg_title)"""
-    )
-    if "setColor(Color.rgb(17, 30, 52))" not in qs or "Color.rgb(244, 239, 224)" not in qs:
-        raise SystemExit("Quick Graphics theme injection did not apply")
-quick.write_text(qs, encoding="utf-8")
+    if note_count != 1:
+        raise SystemExit("Quick Graphics note anchor mismatch")
+
+if "setColor(android.graphics.Color.rgb(17, 30, 52))" not in qs or "setTextColor(android.graphics.Color.rgb(244, 239, 224))" not in qs:
+    raise SystemExit("Quick Graphics theme verification failed")
 quick.write_text(qs, encoding="utf-8")
 
 # Verify the pause menu and every dialog route remain present after styling.
