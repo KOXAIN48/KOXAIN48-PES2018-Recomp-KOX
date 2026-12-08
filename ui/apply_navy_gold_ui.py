@@ -551,6 +551,68 @@ if "styleKoxSideDialog(activity, it)" not in qs:
         raise SystemExit(f"Quick Graphics side-dialog patch guard failed: {quick_count}")
 else:
     quick_count = qs.count("styleKoxSideDialog(activity, it)")
+
+# Give the Quick Graphics content itself the same KOX navy/gold palette,
+# not merely the outer AlertDialog window.
+if "column.setBackground" not in qs:
+    qs = qs.replace(
+        """val column = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(20), px(8), px(20), px(8))
+        }""",
+        """val column = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(20), px(8), px(20), px(8))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(17, 30, 52))
+                cornerRadius = px(8).toFloat()
+                setStroke(px(1), Color.rgb(190, 151, 65))
+            }
+        }"""
+    )
+    qs = qs.replace(
+        """fun label(text: String) = TextView(activity).apply { this.text = text; textSize = 13f; setPadding(0, px(10), 0, 0) }""",
+        """fun label(text: String) = TextView(activity).apply {
+            this.text = text; textSize = 13f; setTextColor(Color.rgb(244, 239, 224))
+            setPadding(0, px(10), 0, 0)
+        }"""
+    )
+    qs = qs.replace(
+        """fun switch(text: String) = SwitchCompat(activity).apply { this.text = text; setPadding(0, px(6), 0, px(6)) }""",
+        """fun switch(text: String) = SwitchCompat(activity).apply {
+            this.text = text; setTextColor(Color.rgb(244, 239, 224))
+            setPadding(0, px(6), 0, px(6))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(218, 178, 82))
+            trackTintList = android.content.res.ColorStateList.valueOf(Color.rgb(93, 105, 119))
+        }"""
+    )
+    qs = qs.replace(
+        """RadioButton(activity).apply { text = tier.name.lowercase().replaceFirstChar { it.uppercase() }; id = View.generateViewId() }""",
+        """RadioButton(activity).apply {
+                text = tier.name.lowercase().replaceFirstChar { it.uppercase() }
+                setTextColor(Color.rgb(244, 239, 224))
+                buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(218, 178, 82))
+                id = View.generateViewId()
+            }"""
+    )
+    qs = qs.replace(
+        """column.addView(TextView(activity).apply {
+            setText(R.string.qg_note); textSize = 11f; alpha = 0.7f; setPadding(0, px(10), 0, 0)
+        })""",
+        """column.addView(TextView(activity).apply {
+            setText(R.string.qg_note); textSize = 11f; alpha = 0.78f
+            setTextColor(Color.rgb(202, 208, 218)); setPadding(0, px(10), 0, 0)
+        })"""
+    )
+    qs = qs.replace(
+        """AlertDialog.Builder(activity)
+            .setTitle(R.string.qg_title)""",
+        """AlertDialog.Builder(activity)
+            .setTitle(R.string.qg_title)"""
+    )
+    if "setColor(Color.rgb(17, 30, 52))" not in qs or "Color.rgb(244, 239, 224)" not in qs:
+        raise SystemExit("Quick Graphics theme injection did not apply")
+quick.write_text(qs, encoding="utf-8")
 quick.write_text(qs, encoding="utf-8")
 
 # Verify the pause menu and every dialog route remain present after styling.
