@@ -65,9 +65,8 @@
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="3.7"
                 android:layout_height="wrap_content"
+                android:layout_weight="3.7"
                 android:layout_marginEnd="8dp"
                 android:background="@drawable/kox_glass_panel"
                 android:orientation="vertical"
