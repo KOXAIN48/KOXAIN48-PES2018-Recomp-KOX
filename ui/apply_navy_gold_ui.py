@@ -401,7 +401,7 @@ for name in ("activity_patches.xml", "activity_settings.xml", "activity_driver.x
     page_text = page_text.replace('android:background="@color/pes_panel"', 'android:background="@drawable/bg_subpage_panel"')
     page_text = page_text.replace('android:background="@color/pes_row"', 'android:background="@drawable/bg_subpage_group"')
     # Remove the faded player artwork from Settings; video is its backdrop.
-    page_text = re.sub(r'    <ImageView.*?    </ImageView>\\s*', '', page_text, flags=re.S)
+    page_text = re.sub(r'    <ImageView.*?    </ImageView>\s*', '', page_text, flags=re.S)
     page.write_text(page_text, encoding="utf-8")
 
 helper = root / "android/app/src/main/java/com/pes2017/recomp/KoxSubpageVideo.kt"
@@ -487,10 +487,10 @@ for filename in ("PatchesActivity.kt", "SettingsActivity.kt", "DriverActivity.kt
     activity = root / "android/app/src/main/java/com/pes2017/recomp" / filename
     code = activity.read_text(encoding="utf-8")
     if "KoxSubpageVideo.attach(this)" not in code:
-        match = re.search(r'setContentView\\(R\\.layout\\.[^)]+\\)', code)
+        match = re.search(r'setContentView\(R\.layout\.[^)]+\)', code)
         if not match:
             raise SystemExit("setContentView anchor missing in " + filename)
-        code = code[:match.end()] + "\\n        KoxSubpageVideo.attach(this)" + code[match.end():]
+        code = code[:match.end()] + "\n        KoxSubpageVideo.attach(this)" + code[match.end():]
     activity.write_text(code, encoding="utf-8")
 
 print(
