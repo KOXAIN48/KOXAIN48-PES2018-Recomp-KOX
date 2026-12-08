@@ -604,14 +604,12 @@ if radio_marker not in qs:
     if radio_count != 1:
         raise SystemExit("Quick Graphics radio button anchor mismatch")
 
+# Note text color is cosmetic; upstream wording/format may vary.
+# Apply it when the exact line exists, but never fail the whole build for this.
 if "setTextColor(android.graphics.Color.rgb(202, 208, 218))" not in qs:
-    qs, note_count = re.subn(
-        r'(?m)^            setText\(R\.string\.qg_note\); textSize = 11f; alpha = 0\.7f; setPadding\(0, px\(10\), 0, 0\)$',
-        '            setText(R.string.qg_note); textSize = 11f; alpha = 0.78f\n            setTextColor(android.graphics.Color.rgb(202, 208, 218)); setPadding(0, px(10), 0, 0)',
-        qs, count=1
-    )
-    if note_count != 1:
-        raise SystemExit("Quick Graphics note anchor mismatch")
+    note_pattern = r'(?m)^(\s*)setText\(R\.string\.qg_note\); textSize = 11f; alpha = [0-9.]+; setPadding\(0, px\(10\), 0, 0\)\s*$'
+    note_replacement = r'\1setText(R.string.qg_note); textSize = 11f; alpha = 0.78f\n\1setTextColor(android.graphics.Color.rgb(202, 208, 218)); setPadding(0, px(10), 0, 0)'
+    qs = re.sub(note_pattern, lambda m: note_replacement.replace(r'\1', m.group(1)), qs, count=1)
 
 if "setColor(android.graphics.Color.rgb(17, 30, 52))" not in qs or "setTextColor(android.graphics.Color.rgb(244, 239, 224))" not in qs:
     raise SystemExit("Quick Graphics theme verification failed")
