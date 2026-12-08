@@ -29,13 +29,13 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="40dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <ImageView
                 android:layout_width="wrap_content"
-                android:layout_height="42dp"
+                android:layout_height="36dp"
                 android:adjustViewBounds="true"
                 android:scaleType="fitStart"
                 android:src="@drawable/launcher_logo"
@@ -87,8 +87,7 @@
                 <Button
                     android:id="@+id/play"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
+                    android:layout_height="40dp"
                     android:minHeight="0dp"
                     android:paddingStart="12dp"
                     android:paddingEnd="8dp"
@@ -102,10 +101,9 @@
                 <Button
                     android:id="@+id/patches"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
+                    android:layout_height="40dp"
                     android:minHeight="0dp"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="3dp"
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
@@ -116,10 +114,9 @@
                 <Button
                     android:id="@+id/settings"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
+                    android:layout_height="40dp"
                     android:minHeight="0dp"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="3dp"
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
@@ -130,10 +127,9 @@
                 <Button
                     android:id="@+id/driver"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
+                    android:layout_height="40dp"
                     android:minHeight="0dp"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="3dp"
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
@@ -144,10 +140,9 @@
                 <Button
                     android:id="@+id/log"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
+                    android:layout_height="40dp"
                     android:minHeight="0dp"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="3dp"
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
@@ -158,10 +153,9 @@
                 <Button
                     android:id="@+id/check_update"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
+                    android:layout_height="40dp"
                     android:minHeight="0dp"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="3dp"
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
@@ -172,10 +166,9 @@
                 <Button
                     android:id="@+id/entry_quit"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
+                    android:layout_height="40dp"
                     android:minHeight="0dp"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="3dp"
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
@@ -202,7 +195,7 @@
                 android:background="@drawable/kox_glass_panel"
                 android:orientation="vertical"
                 android:gravity="center_vertical"
-                android:padding="16dp">
+                android:padding="12dp">
 
                 <TextView
                     android:layout_width="match_parent"
@@ -220,7 +213,7 @@
                     android:layout_marginTop="6dp"
                     android:text="@string/detail_default_title"
                     android:textColor="@color/pes_gold"
-                    android:textSize="23sp"
+                    android:textSize="20sp"
                     android:textStyle="bold"
                     android:letterSpacing="0.04"
                     android:maxLines="2"
@@ -234,7 +227,7 @@
                     android:text="@string/detail_default_text"
                     android:textColor="@color/pes_muted"
                     android:textSize="12sp"
-                    android:lineSpacingExtra="3dp"
+                    android:lineSpacingExtra="2dp"
                     android:maxLines="4"
                     android:ellipsize="end" />
 
@@ -250,7 +243,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:background="@drawable/kox_navy_button"
-                    android:padding="12dp"
+                    android:padding="9dp"
                     android:textColor="@color/pes_text"
                     android:textSize="11sp"
                     android:lineSpacingExtra="2dp"
