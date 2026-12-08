@@ -3,7 +3,7 @@ name: KOX PES2018 Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, kox-navy-gold-ui ]
+    branches: [ main, kox-navy-gold-ui, kox-native-ui-port-preview ]
 
 permissions:
   contents: read
