@@ -839,6 +839,14 @@ jobs:
         run: |
           python3 ui/apply_navy_gold_ui.py upstream
 
+      - name: Generate KOX wide-screen two-column layouts
+        run: |
+          python3 ui/kox_two_column.py upstream/android/app/src/main/res
+
+      - name: Validate native Android UI resources and IDs
+        run: |
+          python3 ui/validate_native_ui.py upstream/android/app/src/main
+
       - name: Recompile PES2018 XEX and build native ARM64 library
         working-directory: upstream
         env:
