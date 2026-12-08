@@ -24,6 +24,11 @@ copies = {
     source / "drawable" / "kox_glass_panel.xml": res / "drawable" / "kox_glass_panel.xml",
     source / "drawable" / "kox_gold_button.xml": res / "drawable" / "kox_gold_button.xml",
     source / "drawable" / "kox_navy_button.xml": res / "drawable" / "kox_navy_button.xml",
+    **{source / "drawable" / f"{name}.xml": res / "drawable" / f"{name}.xml" for name in (
+        "bg_panel", "bg_panel_title", "bg_setting_group", "bg_setting_row",
+        "bg_section_bar", "bg_button_action", "bg_button_danger",
+        "bg_tab_selected", "bg_entry_selected",
+    )},
 }
 for src, dst in copies.items():
     if not src.is_file():
@@ -43,6 +48,26 @@ if count < 1:
     raise SystemExit("Orientation patch guard failed: no fullUser activities found")
 manifest.write_text(updated, encoding="utf-8")
 
+# Recolor the shared AppCompat theme, dialogs and system bars. Keep all existing
+# styles and IDs; only replace legacy white/red surfaces and accents.
+themes = res / "values" / "themes.xml"
+if not themes.is_file():
+    raise SystemExit("themes.xml is missing")
+theme_text = themes.read_text(encoding="utf-8")
+theme_replacements = {
+    '<item name="colorAccent">@color/pes_red</item>': '<item name="colorAccent">@color/pes_gold</item>',
+    '<item name="colorControlActivated">@color/pes_red</item>': '<item name="colorControlActivated">@color/pes_gold</item>',
+    '<item name="android:windowLightStatusBar">true</item>': '<item name="android:windowLightStatusBar">false</item>',
+    '<item name="android:windowLightNavigationBar">true</item>': '<item name="android:windowLightNavigationBar">false</item>',
+    '<item name="android:statusBarColor">@color/pes_page</item>': '<item name="android:statusBarColor">@color/launcher_background</item>',
+    '<item name="android:navigationBarColor">@color/pes_page</item>': '<item name="android:navigationBarColor">@color/launcher_background</item>',
+}
+for old, new in theme_replacements.items():
+    theme_text = theme_text.replace(old, new)
+theme_text = theme_text.replace('<item name="android:textColorPrimary">@color/pes_text</item>', '<item name="android:textColorPrimary">@color/pes_text</item>')
+theme_text = theme_text.replace('<item name="android:textColorSecondary">@color/pes_muted</item>', '<item name="android:textColorSecondary">@color/pes_muted</item>')
+themes.write_text(theme_text, encoding="utf-8")
+
 # Guard the IDs that MainActivity wires to existing launcher actions.
 layout = (res / "layout" / "activity_main.xml").read_text(encoding="utf-8")
 required_ids = (
@@ -54,4 +79,4 @@ missing = [name for name in required_ids if f'@+id/{name}' not in layout]
 if missing:
     raise SystemExit("Launcher layout is missing required IDs: " + ", ".join(missing))
 
-print(f"KOX navy/gold UI installed: {len(copies)} resources; landscape activities updated: {count}.")
+print(f"KOX navy/gold UI installed: {len(copies)} resources; shared theme recolored; landscape activities updated: {count}.")
