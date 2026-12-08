@@ -20,6 +20,7 @@ if not manifest.is_file():
 
 copies = {
     source / "activity_main.xml": res / "layout" / "activity_main.xml",
+    source / "activity_driver.xml": res / "layout" / "activity_driver.xml",
     source / "colors.xml": res / "values" / "colors.xml",
     source / "drawable" / "kox_glass_panel.xml": res / "drawable" / "kox_glass_panel.xml",
     source / "drawable" / "kox_gold_button.xml": res / "drawable" / "kox_gold_button.xml",
@@ -64,7 +65,7 @@ theme_replacements = {
 }
 for old, new in theme_replacements.items():
     theme_text = theme_text.replace(old, new)
-theme_text = theme_text.replace('<item name="android:textColorPrimary">@color/pes_text</item>', '<item name="android:textColorPrimary">@color/pes_text</item>')
+theme_text = theme_text.replace('<style name="Theme.PES17.Dialog" parent="Theme.AppCompat.Light.Dialog.Alert">', '<style name="Theme.PES17.Dialog" parent="Theme.AppCompat.Light.Dialog.Alert">\\n        <item name="android:windowBackground">@drawable/kox_glass_panel</item>')
 theme_text = theme_text.replace('<item name="android:textColorSecondary">@color/pes_muted</item>', '<item name="android:textColorSecondary">@color/pes_muted</item>')
 themes.write_text(theme_text, encoding="utf-8")
 
