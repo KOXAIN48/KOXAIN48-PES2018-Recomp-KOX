@@ -835,6 +835,10 @@ jobs:
           if not all(checks.values()):
               raise SystemExit("KOX patch verification failed")
           PY
+      - name: Apply KOX navy-gold launcher UI
+        run: |
+          python3 ui/apply_navy_gold_ui.py upstream
+
       - name: Recompile PES2018 XEX and build native ARM64 library
         working-directory: upstream
         env:
