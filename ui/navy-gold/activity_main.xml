@@ -29,13 +29,13 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="132dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
+                android:layout_width="300dp"
+                android:layout_height="120dp"
                 android:adjustViewBounds="true"
                 android:scaleType="fitStart"
                 android:src="@drawable/launcher_logo"
@@ -66,7 +66,8 @@
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="4.8"
+                android:layout_weight="3.7"
+                android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:background="@drawable/kox_glass_panel"
                 android:orientation="vertical"
@@ -87,7 +88,7 @@
                 <Button
                     android:id="@+id/play"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="32dp"
                     android:minHeight="0dp"
                     android:paddingStart="12dp"
                     android:paddingEnd="8dp"
@@ -101,9 +102,9 @@
                 <Button
                     android:id="@+id/patches"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="32dp"
                     android:minHeight="0dp"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="2dp"
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
@@ -114,9 +115,9 @@
                 <Button
                     android:id="@+id/settings"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="32dp"
                     android:minHeight="0dp"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="2dp"
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
@@ -127,9 +128,9 @@
                 <Button
                     android:id="@+id/driver"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="32dp"
                     android:minHeight="0dp"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="2dp"
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
@@ -140,9 +141,9 @@
                 <Button
                     android:id="@+id/log"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="32dp"
                     android:minHeight="0dp"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="2dp"
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
@@ -153,9 +154,9 @@
                 <Button
                     android:id="@+id/check_update"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="32dp"
                     android:minHeight="0dp"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="2dp"
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
@@ -166,9 +167,9 @@
                 <Button
                     android:id="@+id/entry_quit"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="32dp"
                     android:minHeight="0dp"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="2dp"
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
@@ -185,81 +186,50 @@
                     android:text="@string/direct_launch"
                     android:textColor="@color/pes_muted"
                     android:textSize="10sp" />
-            </LinearLayout>
 
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="5.2"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/kox_glass_panel"
-                android:orientation="vertical"
-                android:gravity="center_vertical"
-                android:padding="12dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="MATCH CENTER"
-                    android:textColor="@color/pes_muted"
-                    android:textSize="11sp"
-                    android:letterSpacing="0.16"
-                    tools:ignore="HardcodedText" />
-
-                <TextView
-                    android:id="@+id/detail_title"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="@string/detail_default_title"
-                    android:textColor="@color/pes_gold"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    android:letterSpacing="0.04"
-                    android:maxLines="2"
-                    android:ellipsize="end" />
-
-                <TextView
-                    android:id="@+id/detail_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/detail_default_text"
-                    android:textColor="@color/pes_muted"
-                    android:textSize="12sp"
-                    android:lineSpacingExtra="2dp"
-                    android:maxLines="4"
-                    android:ellipsize="end" />
-
-                <View
-                    android:layout_width="56dp"
-                    android:layout_height="2dp"
-                    android:layout_marginTop="16dp"
-                    android:background="@color/pes_gold" />
-
-                <TextView
-                    android:id="@+id/status"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
                     android:background="@drawable/kox_navy_button"
-                    android:padding="9dp"
-                    android:textColor="@color/pes_text"
-                    android:textSize="11sp"
-                    android:lineSpacingExtra="2dp"
-                    android:maxLines="5"
-                    android:ellipsize="end" />
+                    android:orientation="vertical"
+                    android:padding="7dp">
 
-                <TextView
-                    android:id="@+id/footer"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:textColor="@color/pes_muted"
-                    android:textSize="9sp"
-                    android:maxLines="2"
-                    android:ellipsize="end" />
+                    <TextView
+                        android:id="@+id/detail_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/detail_default_title"
+                        android:textColor="@color/pes_gold"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+
+                    <TextView
+                        android:id="@+id/detail_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/detail_default_text"
+                        android:textColor="@color/pes_text"
+                        android:textSize="10sp"
+                        android:maxLines="2"
+                        android:ellipsize="end" />
+
+                    <TextView
+                        android:id="@+id/status"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textColor="@color/pes_muted"
+                        android:textSize="9sp"
+                        android:maxLines="2"
+                        android:ellipsize="end" />
+                </LinearLayout>
             </LinearLayout>
+
+
         </LinearLayout>
 
         <TextView
