@@ -21,6 +21,7 @@ if not manifest.is_file():
 copies = {
     source / "activity_main.xml": res / "layout" / "activity_main.xml",
     source / "kox_logo.webp": res / "drawable-nodpi" / "kox_logo.webp",
+    source / "kox_background.mp4": res / "raw" / "kox_background.mp4",
     source / "activity_driver.xml": res / "layout" / "activity_driver.xml",
     source / "view_back_bar.xml": res / "layout" / "view_back_bar.xml",
     source / "colors.xml": res / "values" / "colors.xml",
@@ -144,6 +145,136 @@ replacement = """fun Activity.applySystemBars(lightIcons: Boolean = false) {
 """
 insets_text = insets_text[:start] + replacement
 ui_insets.write_text(insets_text, encoding="utf-8")
+
+
+# Install the launcher background video player into MainActivity. TextureView is
+# used instead of VideoView so the 16:9 source can be center-cropped on 20:9 screens.
+main_activity = root / "android/app/src/main/java/com/pes2017/recomp/MainActivity.kt"
+if not main_activity.is_file():
+    raise SystemExit("MainActivity.kt is missing")
+main_text = main_activity.read_text(encoding="utf-8")
+imports_anchor = "import android.os.Bundle\n"
+if "import android.media.MediaPlayer" not in main_text:
+    if main_text.count(imports_anchor) != 1:
+        raise SystemExit("MainActivity import insertion anchor mismatch")
+    main_text = main_text.replace(imports_anchor, imports_anchor +
+        "import android.media.MediaPlayer\nimport android.view.Surface\n" +
+        "import android.view.TextureView\nimport android.graphics.Matrix\n")
+field_anchor = "    private var hasAutoLaunched = false\n"
+if "private var launcherVideoPlayer: MediaPlayer?" not in main_text:
+    if main_text.count(field_anchor) != 1:
+        raise SystemExit("MainActivity video field anchor mismatch")
+    main_text = main_text.replace(field_anchor, field_anchor +
+        "    private var launcherVideoPlayer: MediaPlayer? = null\n" +
+        "    private var launcherVideoSurface: Surface? = null\n" +
+        "    private var launcherVideoPrepared = false\n")
+setup_anchor = "        setContentView(R.layout.activity_main)\n        applySystemBars()"
+if "setupLauncherBackgroundVideo()" not in main_text:
+    if main_text.count(setup_anchor) != 1:
+        raise SystemExit("MainActivity onCreate video insertion anchor mismatch")
+    main_text = main_text.replace(setup_anchor,
+        "        setContentView(R.layout.activity_main)\n" +
+        "        setupLauncherBackgroundVideo()\n        applySystemBars()")
+destroy_anchor = """    override fun onDestroy() {
+        try {
+            unregisterReceiver(downloadDone)"""
+destroy_replacement = """    override fun onDestroy() {
+        releaseLauncherBackgroundVideo()
+        try {
+            unregisterReceiver(downloadDone)"""
+if "releaseLauncherBackgroundVideo()" not in main_text:
+    if main_text.count(destroy_anchor) != 1:
+        raise SystemExit("MainActivity onDestroy video insertion anchor mismatch")
+    main_text = main_text.replace(destroy_anchor, destroy_replacement)
+resume_anchor = """    override fun onResume() {
+        super.onResume()
+        recoverPatchesIfIdle()"""
+resume_replacement = """    override fun onResume() {
+        super.onResume()
+        if (launcherVideoPrepared) launcherVideoPlayer?.start()
+        recoverPatchesIfIdle()"""
+if "if (launcherVideoPrepared) launcherVideoPlayer?.start()" not in main_text:
+    if main_text.count(resume_anchor) != 1:
+        raise SystemExit("MainActivity onResume video insertion anchor mismatch")
+    main_text = main_text.replace(resume_anchor, resume_replacement)
+pause_anchor = """    override fun onSaveInstanceState(outState: Bundle) {"""
+pause_method = """    override fun onPause() {
+        try { if (launcherVideoPlayer?.isPlaying == true) launcherVideoPlayer?.pause() } catch (_: Throwable) {}
+        super.onPause()
+    }
+
+    private fun setupLauncherBackgroundVideo() {
+        val videoView = findViewById<TextureView>(R.id.launcher_background_video) ?: return
+        videoView.isOpaque = false
+        videoView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(surfaceTexture: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                try {
+                    val afd = resources.openRawResourceFd(R.raw.kox_background)
+                    val player = MediaPlayer()
+                    launcherVideoPlayer = player
+                    launcherVideoSurface = Surface(surfaceTexture)
+                    player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                    afd.close()
+                    player.setSurface(launcherVideoSurface)
+                    player.isLooping = true
+                    player.setVolume(0f, 0f)
+                    player.setOnPreparedListener {
+                        launcherVideoPrepared = true
+                        val videoWidth = it.videoWidth.toFloat()
+                        val videoHeight = it.videoHeight.toFloat()
+                        if (videoWidth > 0f && videoHeight > 0f && width > 0 && height > 0) {
+                            val scale = maxOf(width / videoWidth, height / videoHeight)
+                            val scaledWidth = videoWidth * scale
+                            val scaledHeight = videoHeight * scale
+                            val dx = (width - scaledWidth) / 2f
+                            val dy = (height - scaledHeight) / 2f
+                            val transform = Matrix()
+                            transform.setScale(scale, scale)
+                            transform.postTranslate(dx, dy)
+                            videoView.setTransform(transform)
+                        }
+                        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) it.start()
+                    }
+                    player.setOnErrorListener { _, _, _ ->
+                        launcherVideoPrepared = false
+                        true
+                    }
+                    player.prepareAsync()
+                } catch (_: Throwable) {
+                    releaseLauncherBackgroundVideo()
+                }
+            }
+
+            override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                // The view remains full-screen; the player is recreated on a new surface.
+            }
+
+            override fun onSurfaceTextureDestroyed(surfaceTexture: android.graphics.SurfaceTexture): Boolean {
+                releaseLauncherBackgroundVideo()
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(surfaceTexture: android.graphics.SurfaceTexture) = Unit
+        }
+    }
+
+    private fun releaseLauncherBackgroundVideo() {
+        launcherVideoPrepared = false
+        try { launcherVideoPlayer?.setOnPreparedListener(null) } catch (_: Throwable) {}
+        try { launcherVideoPlayer?.stop() } catch (_: Throwable) {}
+        try { launcherVideoPlayer?.release() } catch (_: Throwable) {}
+        launcherVideoPlayer = null
+        try { launcherVideoSurface?.release() } catch (_: Throwable) {}
+        launcherVideoSurface = null
+    }
+
+"""
+if (!main_text.includes("private fun setupLauncherBackgroundVideo()")) {
+    if (main_text.count(pause_anchor) !== 1) throw new Error("MainActivity video methods insertion anchor mismatch");
+    main_text = main_text.replace(pause_anchor, pause_method + pause_anchor);
+}
+main_activity.write_text(main_text, encoding="utf-8")
+
 
 # Guard the IDs that MainActivity wires to existing launcher actions.
 layout = (res / "layout" / "activity_main.xml").read_text(encoding="utf-8")
