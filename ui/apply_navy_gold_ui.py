@@ -81,6 +81,60 @@ missing = [name for name in required_ids if f'@+id/{name}' not in layout]
 if missing:
     raise SystemExit("Launcher layout is missing required IDs: " + ", ".join(missing))
 
+
+# Apply the same navy/gold palette to the upstream native Patches and Settings
+# screens without replacing their layouts or click listeners. This deliberately
+# preserves every original Android view ID and native Activity binding.
+for name in ("activity_patches.xml", "activity_settings.xml"):
+    page = res / "layout" / name
+    page_text = page.read_text(encoding="utf-8")
+    replacements = {
+        "@color/pes_blue": "@color/pes_gold",
+        "@color/pes_navy": "@color/pes_gold",
+        "@color/pes_page": "@color/pes_page",
+        "@color/pes_panel": "@color/pes_panel",
+        "@color/pes_row": "@color/pes_row",
+        "@color/pes_line": "@color/pes_line",
+    }
+    for old, new in replacements.items():
+        page_text = page_text.replace(old, new)
+    page.write_text(page_text, encoding="utf-8")
+
+# Validate the real native control IDs required by each page. The HTML mockup's
+# simulated actions are intentionally NOT copied into Android; existing Kotlin
+# Activities remain the only source of truth for game, patch, settings and driver
+# operations.
+native_required_ids = {
+    "activity_patches.xml": (
+        "patches_header_status", "patches_select_folder", "patch_badge",
+        "patch_name", "patch_replace", "patch_restore", "patch_remove",
+        "edit_badge", "edit_name", "edit_replace", "edit_restore",
+        "edit_remove", "restore_patch_action", "restore_edit_action",
+    ),
+    "activity_settings.xml": (
+        "tab_graphics", "tab_controls", "tab_advanced", "tab_files",
+        "page_graphics", "page_performance", "page_controls",
+        "page_advanced", "page_files", "fps_limit", "hud_level",
+        "widescreen", "msaa", "fsr", "grant_storage", "install_game",
+        "change_folder", "forget", "backup_saves", "restore_saves",
+        "clear_shaders", "clear_logs", "manage_captures", "export_diagnostics",
+    ),
+    "activity_driver.xml": (
+        "driver_current", "download_driver", "import_driver", "driver_list",
+    ),
+}
+for name, ids in native_required_ids.items():
+    page_text = (res / "layout" / name).read_text(encoding="utf-8")
+    missing = [item for item in ids if f"@+id/{item}" not in page_text]
+    if missing:
+        raise SystemExit(f"{name} is missing native IDs: " + ", ".join(missing))
+
+# Verify submenu routes and all launcher entry points remain present.
+for name in ("activity_patches.xml", "activity_settings.xml", "activity_driver.xml"):
+    page_text = (res / "layout" / name).read_text(encoding="utf-8")
+    if '@layout/view_back_bar' not in page_text:
+        raise SystemExit(f"Native submenu header include missing: {name}")
+
 # Patches, Settings and Graphics Driver are existing native Activities. Their
 # layouts must keep the shared KOX submenu header so BACK remains wired to the
 # original back_button ID; do not replace these screens with a WebView mock.
