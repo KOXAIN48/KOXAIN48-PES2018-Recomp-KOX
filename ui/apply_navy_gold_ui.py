@@ -493,6 +493,78 @@ for filename in ("PatchesActivity.kt", "SettingsActivity.kt", "DriverActivity.kt
         code = code[:match.end()] + "\n        KoxSubpageVideo.attach(this)" + code[match.end():]
     activity.write_text(code, encoding="utf-8")
 
+
+
+# KOX gameplay pause menu: dock native pause and its child dialogs on the left.
+# The launcher menu is not touched; this patch runs only against GameActivity/QuickGraphics.
+pause_helper = root / "android/app/src/main/java/com/pes2017/recomp/KoxPauseDialog.kt"
+pause_helper.write_text("""package com.pes2017.recomp
+
+import android.app.Activity
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.ViewGroup
+
+internal fun styleKoxSideDialog(activity: Activity, dialog: Dialog) {
+    dialog.setOnShowListener {
+        val window = dialog.window ?: return@setOnShowListener
+        val density = activity.resources.displayMetrics.density
+        val screenWidth = activity.resources.displayMetrics.widthPixels
+        val panelWidth = (screenWidth * 0.42f).toInt().coerceAtLeast((280 * density).toInt())
+            .coerceAtMost((screenWidth * 0.62f).toInt())
+        window.setBackgroundDrawable(GradientDrawable().apply {
+            setColor(Color.rgb(15, 29, 51))
+            cornerRadius = 12f * density
+            setStroke((1.2f * density).toInt(), Color.rgb(190, 151, 65))
+        })
+        window.setDimAmount(0.58f)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window.setGravity(Gravity.START or Gravity.CENTER_VERTICAL)
+        window.setLayout(panelWidth, ViewGroup.LayoutParams.MATCH_PARENT)
+        window.decorView.setPadding(
+            (8 * density).toInt(), (10 * density).toInt(),
+            (8 * density).toInt(), (10 * density).toInt()
+        )
+    }
+}
+""", encoding="utf-8")
+
+game = root / "android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
+gs = game.read_text(encoding="utf-8")
+if "styleKoxSideDialog(this, it)" not in gs:
+    # Scope to all AlertDialogs created by the gameplay Activity, including
+    # HUD selection, quit confirmation and runtime notices.
+    gs, dialog_count = re.subn(r'\.show\(\)', '.show().also { styleKoxSideDialog(this, it) }', gs)
+    if dialog_count < 4:
+        raise SystemExit(f"Pause dialog styling patch guard failed: only {dialog_count} dialogs patched")
+else:
+    dialog_count = gs.count("styleKoxSideDialog(this, it)")
+if "styleKoxSideDialog(this, it)" not in gs:
+    raise SystemExit("Gameplay side-dialog verification failed")
+game.write_text(gs, encoding="utf-8")
+
+quick = root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt"
+qs = quick.read_text(encoding="utf-8")
+if "styleKoxSideDialog(activity, it)" not in qs:
+    qs, quick_count = re.subn(r'\.show\(\)', '.show().also { styleKoxSideDialog(activity, it) }', qs)
+    if quick_count != 1:
+        raise SystemExit(f"Quick Graphics side-dialog patch guard failed: {quick_count}")
+else:
+    quick_count = qs.count("styleKoxSideDialog(activity, it)")
+quick.write_text(qs, encoding="utf-8")
+
+# Verify the pause menu and every dialog route remain present after styling.
+for token in ("private fun showMenu()", "R.string.resume", "R.string.edit_controls",
+              "R.string.qg_menu", "R.string.hud_menu", "R.string.quit",
+              "styleKoxSideDialog(this, it)"):
+    if token not in gs:
+        raise SystemExit("Gameplay pause menu verification missing: " + token)
+if "styleKoxSideDialog(activity, it)" not in qs:
+    raise SystemExit("Quick Graphics side panel verification failed")
+print(f"KOX gameplay pause panel: left docked; GameActivity dialogs={dialog_count}; Quick Graphics dialogs={quick_count}.")
+
 print(
     f"KOX navy/gold UI installed: {len(copies)} resources; "
     f"native submenu routes preserved; landscape activities updated: {count}."
