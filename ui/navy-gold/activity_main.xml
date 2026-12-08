@@ -232,6 +232,16 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/footer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:textColor="@color/pes_muted"
+            android:textSize="9sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <TextView
             android:id="@+id/credit_row"
             android:layout_width="match_parent"
             android:layout_height="20dp"
