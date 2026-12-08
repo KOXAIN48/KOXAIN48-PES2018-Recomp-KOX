@@ -10,13 +10,13 @@
         android:layout_height="match_parent"
         android:scaleType="centerCrop"
         android:src="@drawable/launcher_players"
-        android:alpha="0.42"
+        android:alpha="0.58"
         android:importantForAccessibility="no" />
 
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#D90A1428" />
+        android:background="#A60A1428" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -65,7 +65,7 @@
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_weight="3.7"
                 android:layout_marginEnd="8dp"
                 android:background="@drawable/kox_glass_panel"
@@ -84,6 +84,19 @@
                     android:paddingBottom="4dp"
                     tools:ignore="HardcodedText" />
 
+                <ScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:fillViewport="true"
+                    android:overScrollMode="never"
+                    android:scrollbars="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
                 <Button
                     android:id="@+id/play"
                     android:layout_width="match_parent"
@@ -93,6 +106,7 @@
                     android:paddingEnd="8dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_gold_button"
+                    android:backgroundTint="@null"
                     android:text="@string/play"
                     android:textColor="#0A1428"
                     android:textSize="13sp"
@@ -107,6 +121,7 @@
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
+                    android:backgroundTint="@null"
                     android:text="@string/entry_patches"
                     android:textColor="@color/pes_text"
                     android:textSize="12sp" />
@@ -120,6 +135,7 @@
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
+                    android:backgroundTint="@null"
                     android:text="@string/entry_settings"
                     android:textColor="@color/pes_text"
                     android:textSize="12sp" />
@@ -133,6 +149,7 @@
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
+                    android:backgroundTint="@null"
                     android:text="@string/graphics_driver"
                     android:textColor="@color/pes_text"
                     android:textSize="12sp" />
@@ -146,6 +163,7 @@
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
+                    android:backgroundTint="@null"
                     android:text="@string/view_log"
                     android:textColor="@color/pes_text"
                     android:textSize="12sp" />
@@ -159,6 +177,7 @@
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
+                    android:backgroundTint="@null"
                     android:text="@string/check_for_updates"
                     android:textColor="@color/pes_text"
                     android:textSize="12sp" />
@@ -172,6 +191,7 @@
                     android:paddingStart="12dp"
                     android:gravity="start|center_vertical"
                     android:background="@drawable/kox_navy_button"
+                    android:backgroundTint="@null"
                     android:text="@string/quit_launcher"
                     android:textColor="#FF8A96"
                     android:textSize="12sp" />
@@ -191,6 +211,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:background="@drawable/kox_navy_button"
+                    android:backgroundTint="@null"
                     android:orientation="vertical"
                     android:padding="7dp">
 
@@ -226,6 +247,8 @@
                         android:maxLines="2"
                         android:ellipsize="end" />
                 </LinearLayout>
+                    </LinearLayout>
+                </ScrollView>
             </LinearLayout>
 
 
