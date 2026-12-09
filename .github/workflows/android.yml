@@ -1467,6 +1467,187 @@ jobs:
           print("FPS HUD can be dragged freely and its position persists across matches.")
           PY
 
+      - name: Install dedicated KOX LIVE SHADER pause panel
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/java/com/pes2017/recomp/KoxShaderPanel.kt")
+          p.write_text(r'''package com.pes2017.recomp
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.appcompat.widget.SwitchCompat
+import org.json.JSONObject
+import java.io.File
+
+object KoxShaderPanel {
+    private const val PREFS = "kox_live_shader"
+
+    fun show(activity: Activity) {
+        val store = activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
+        val folder = File(activity.getExternalFilesDir(null), "PES2018/SHADERS")
+        if (!folder.exists()) folder.mkdirs()
+        val density = activity.resources.displayMetrics.density
+        fun px(value: Int) = (value * density).toInt()
+        val panel = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(12), px(10), px(12), px(10))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(220, 7, 22, 48))
+                cornerRadius = px(12).toFloat()
+                setStroke(px(1), Color.argb(190, 214, 177, 91))
+            }
+        }
+        val title = TextView(activity).apply {
+            text = "KOX LIVE SHADER"
+            textSize = 17f
+            setTextColor(Color.rgb(226, 190, 105))
+            setPadding(0, 0, 0, px(8))
+        }
+        panel.addView(title)
+        val scroll = ScrollView(activity)
+        val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(content)
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        fun label(value: String) = TextView(activity).apply {
+            text = value
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setPadding(0, px(7), 0, px(3))
+        }
+        fun apply(key: String, value: Double) {
+            NativeBridge.nativeSetOption("PES17_KOX_" + key.uppercase(), value.toString())
+        }
+        val enabled = SwitchCompat(activity).apply {
+            text = "SHADER ON / OFF"
+            setTextColor(Color.WHITE)
+            isChecked = store.getBoolean("enabled", false)
+            setOnCheckedChangeListener { _, on ->
+                store.edit().putBoolean("enabled", on).apply()
+                NativeBridge.nativeSetOption("PES17_KOX_SHADER", if (on) "1" else "")
+            }
+        }
+        content.addView(enabled)
+        val names = arrayOf("Sharpen", "Clarity", "HSL Hue", "HSL Saturation", "HSL Luminance")
+        val keys = arrayOf("sharpen", "clarity", "hue", "saturation", "luminance")
+        val defaults = intArrayOf(25, 15, 180, 100, 100)
+        val maxima = intArrayOf(100, 100, 360, 200, 200)
+        val bars = ArrayList<SeekBar>()
+        fun setValue(i: Int, v: Int) {
+            store.edit().putInt(keys[i], v).apply()
+            val normalized = when (i) {
+                2 -> (v - 180) / 180.0
+                else -> v / 100.0
+            }
+            apply(keys[i], normalized)
+        }
+        for (i in keys.indices) {
+            val value = store.getInt(keys[i], defaults[i]).coerceIn(0, maxima[i])
+            val caption = label("")
+            fun render(v: Int) {
+                val shown = if (i == 2) v - 180 else v
+                caption.text = names[i] + ": " + shown + if (i == 2) "°" else "%"
+            }
+            render(value)
+            content.addView(caption)
+            val seek = SeekBar(activity).apply {
+                max = maxima[i]
+                progress = value
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                    override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+                    override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                        render(progress)
+                        if (fromUser) setValue(i, progress)
+                    }
+                })
+            }
+            bars.add(seek)
+            content.addView(seek)
+        }
+        fun preset(name: String, values: IntArray) {
+            store.edit().putString("preset", name).apply()
+            values.forEachIndexed { i, v ->
+                bars[i].progress = v.coerceIn(0, maxima[i])
+                setValue(i, bars[i].progress)
+            }
+        }
+        content.addView(label("BUILT-IN PRESETS"))
+        val presets = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(
+            "Natural" to intArrayOf(20, 12, 180, 100, 100),
+            "Stadium HDR" to intArrayOf(38, 30, 180, 125, 108),
+            "Broadcast" to intArrayOf(28, 20, 180, 112, 104),
+        ).forEach { (name, values) ->
+            presets.addView(Button(activity).apply {
+                text = name
+                setOnClickListener { preset(name, values) }
+            }, LinearLayout.LayoutParams(0, px(38), 1f))
+        }
+        content.addView(presets)
+        content.addView(label("EXTERNAL PRESETS  •  " + folder.absolutePath))
+        folder.listFiles { file -> file.isFile && file.extension.equals("json", true) }
+            ?.sortedBy { it.name.lowercase() }?.forEach { file ->
+                try {
+                    val json = JSONObject(file.readText())
+                    val values = intArrayOf(
+                        json.optInt("sharpen", defaults[0]),
+                        json.optInt("clarity", defaults[1]),
+                        json.optInt("hue", defaults[2]),
+                        json.optInt("saturation", defaults[3]),
+                        json.optInt("luminance", defaults[4]),
+                    )
+                    content.addView(Button(activity).apply {
+                        text = file.nameWithoutExtension
+                        setOnClickListener { preset(file.nameWithoutExtension, values) }
+                    })
+                } catch (_: Exception) { }
+            }
+        content.addView(label("Add JSON presets to the SHADERS folder. Keys: sharpen, clarity, hue, saturation, luminance."))
+        val close = Button(activity).apply { text = "CLOSE" }
+        panel.addView(close)
+        val dialog = AlertDialog.Builder(activity).setView(panel).create()
+        close.setOnClickListener { dialog.dismiss() }
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.setOnDismissListener { }
+        dialog.show()
+        dialog.window?.let { window ->
+            window.setBackgroundDrawableResource(android.R.color.transparent)
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window.setDimAmount(0.12f)
+            window.setGravity(Gravity.START or Gravity.CENTER_VERTICAL)
+            val width = (activity.resources.displayMetrics.widthPixels * 0.34f).toInt().coerceAtLeast(px(240))
+            window.setLayout(width.coerceAtMost(activity.resources.displayMetrics.widthPixels / 2), (activity.resources.displayMetrics.heightPixels * 0.88f).toInt())
+        }
+        NativeBridge.nativeSetOption("PES17_KOX_SHADER", if (enabled.isChecked) "1" else "")
+    }
+}
+''', encoding="utf-8")
+          game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+          s = game.read_text(encoding="utf-8")
+          old = '''labels.add(getString(R.string.kox_shader_menu) to { _: android.content.DialogInterface ->
+                          startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_TAB, SettingsActivity.TAB_SHADER))
+                      })'''
+          new = '''labels.add(getString(R.string.kox_shader_menu) to { _: android.content.DialogInterface ->
+                          KoxShaderPanel.show(this)
+                      })'''
+          if s.count(old) != 1:
+              raise SystemExit("Pause shader route replacement guard failed")
+          game.write_text(s.replace(old, new), encoding="utf-8")
+          print("Dedicated compact left-side pause shader panel and external JSON preset loader installed.")
+          PY
+
       - name: Apply KOX navy-gold launcher UI
         run: |
           python3 ui/apply_navy_gold_ui.py upstream
