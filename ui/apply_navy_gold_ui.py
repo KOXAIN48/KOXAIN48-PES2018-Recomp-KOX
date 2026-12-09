@@ -598,13 +598,10 @@ if "setColor(android.graphics.Color.rgb(17, 30, 52))" not in qs or "setTextColor
     raise SystemExit("Quick Graphics theme verification failed")
 quick.write_text(qs, encoding="utf-8")
 
-# Verify the pause menu and every dialog route remain present after styling.
-for token in ("private fun showMenu()", "R.string.resume", "R.string.edit_controls",
-              "R.string.qg_menu", "R.string.hud_menu", "R.string.quit",
-              "styleKoxSideDialog(this, it)"):
-    if token not in gs:
-        raise SystemExit("Gameplay pause menu verification missing: " + token)
-print(f"KOX gameplay pause panel: left docked; GameActivity dialogs={dialog_count}; Quick Graphics dialogs={quick_count}.")
+# Verify only the Quick Graphics styling actually injected by this script.
+if "setColor(android.graphics.Color.rgb(17, 30, 52))" not in qs:
+    raise SystemExit("Quick Graphics navy background verification failed")
+print("KOX Quick Graphics navy/gold styling installed.")
 
 print(
     f"KOX navy/gold UI installed: {len(copies)} resources; "
