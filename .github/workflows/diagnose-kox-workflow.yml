@@ -3,7 +3,7 @@ name: KOX Workflow Syntax Diagnostic
 'on':
   push:
     branches:
-      - kox-live-controls-development
+      - kox-fps-hud-label
   workflow_dispatch:
 
 permissions:
