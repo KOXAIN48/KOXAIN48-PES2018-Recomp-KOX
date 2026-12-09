@@ -501,15 +501,16 @@ jobs:
                   raise SystemExit("SHADER tab constant insertion anchor mismatch")
               source = source.replace(tab_anchor, tab_anchor + '\\n        const val TAB_SHADER = 4')
               settings.write_text(source, encoding="utf-8")
-          old = '''        // Off / Minimal / Normal / Complete, in Prefs.HUD_* order.
-          val hudChoices = intArrayOf(R.id.hud_off, R.id.hud_minimal, R.id.hud_normal, R.id.hud_complete)
-          val hudLevel: android.widget.RadioGroup = findViewById(R.id.hud_level)
-          hudLevel.check(hudChoices[prefs.hudLevel])
-          hudLevel.setOnCheckedChangeListener { _, id -> prefs.hudLevel = hudChoices.indexOf(id).coerceAtLeast(0) }'''
-          new = '''        switch(R.id.hud_enabled, prefs.showStats) { prefs.showStats = it }'''
-          if source.count(old) != 1:
-              raise SystemExit(f"Settings HUD selector guard failed: {source.count(old)}")
-          settings.write_text(source.replace(old, new), encoding="utf-8")
+          hud_pattern = r'(?ms)^[ \t]*// Off / Minimal / Normal / Complete, in Prefs\.HUD_\* order\.\n.*?^[ \t]*hudLevel\.setOnCheckedChangeListener[^\n]*\n'
+          source, hud_count = re.subn(
+              hud_pattern,
+              '        switch(R.id.hud_enabled, prefs.showStats) { prefs.showStats = it }\n',
+              source,
+              count=1,
+          )
+          if hud_count != 1:
+              raise SystemExit(f"Settings HUD selector regex guard failed: {hud_count}")
+          settings.write_text(source, encoding="utf-8")
 
           layout = Path("android/app/src/main/res/layout/activity_settings.xml")
           xml = layout.read_text(encoding="utf-8")
