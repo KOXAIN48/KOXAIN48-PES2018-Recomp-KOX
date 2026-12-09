@@ -44,12 +44,15 @@
             android:visibility="gone" />
 
         <ImageView
-            android:layout_width="380dp"
-            android:layout_height="154dp"
+            android:id="@+id/kox_brand_logo"
+            android:layout_width="190dp"
+            android:layout_height="190dp"
             android:layout_gravity="start"
-            android:adjustViewBounds="true"
+            android:adjustViewBounds="false"
             android:scaleType="fitCenter"
             android:src="@drawable/kox_logo"
+            android:alpha="1.0"
+            android:visibility="visible"
             android:contentDescription="@string/wordmark"
             android:importantForAccessibility="no" />
 
