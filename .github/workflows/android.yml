@@ -536,7 +536,7 @@ jobs:
           if 'const val TAB_SHADER = 4' not in source:
               if source.count(tab_anchor) != 1:
                   raise SystemExit("SHADER tab constant insertion anchor mismatch")
-              source = source.replace(tab_anchor, tab_anchor + '\\n        const val TAB_SHADER = 4')
+              source = source.replace(tab_anchor, tab_anchor + '\n        const val TAB_SHADER = 4')
               settings.write_text(source, encoding="utf-8")
           hud_pattern = r'(?ms)^[ \t]*// Off / Minimal / Normal / Complete, in Prefs\.HUD_\* order\.\n.*?^[ \t]*hudLevel\.setOnCheckedChangeListener[^\n]*\n'
           source, hud_count = re.subn(
