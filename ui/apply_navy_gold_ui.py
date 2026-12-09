@@ -159,7 +159,7 @@ if "import android.media.MediaPlayer" not in main_text:
         raise SystemExit("MainActivity import insertion anchor mismatch")
     main_text = main_text.replace(imports_anchor, imports_anchor +
         "import android.media.MediaPlayer\nimport android.view.Surface\n" +
-        "import android.view.TextureView\nimport android.graphics.Matrix\n")
+        "import android.view.TextureView\n")
 field_anchor = "    private var hasAutoLaunched = false\n"
 if "private var launcherVideoPlayer: MediaPlayer?" not in main_text:
     if main_text.count(field_anchor) != 1:
@@ -222,15 +222,10 @@ pause_method = """    override fun onPause() {
                         launcherVideoPrepared = true
                         val videoWidth = it.videoWidth.toFloat()
                         val videoHeight = it.videoHeight.toFloat()
-                        if (videoWidth > 0f && videoHeight > 0f && width > 0 && height > 0) {
-                            // Fill the display without center-cropping the source frame.
-                            // Independent axes preserve the full stadium view on 20:9 screens.
-                            val scaleX = width / videoWidth
-                            val scaleY = height / videoHeight
-                            val transform = Matrix()
-                            transform.setScale(scaleX, scaleY)
-                            videoView.setTransform(transform)
-                        }
+                        // Leave TextureView's transform at identity. The full decoded frame
+                        // is mapped to the full-screen view, stretching horizontally on 20:9
+                        // displays without adding a second scale that zooms/crops the picture.
+                        videoView.setTransform(android.graphics.Matrix())
                         if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) it.start()
                     }
                     player.setOnErrorListener { _, _, _ ->
