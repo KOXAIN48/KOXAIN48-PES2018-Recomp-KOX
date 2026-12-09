@@ -493,6 +493,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           settings = Path("android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt")
           source = settings.read_text(encoding="utf-8")
           tab_anchor = '        const val TAB_FILES = 3'
