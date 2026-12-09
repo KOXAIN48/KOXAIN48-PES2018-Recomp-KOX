@@ -25,6 +25,54 @@ jobs:
           path: upstream
           persist-credentials: false
 
+      - name: Move in-game pause menu to the left side
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+          s = p.read_text()
+          old = '''        AlertDialog.Builder(this)
+                      .setTitle(R.string.paused)
+                      .setItems(labels.map { it.first }.toTypedArray()) { dialog, which ->
+                          dialog.dismiss()
+                          labels[which].second(dialog)
+                      }
+                      .setOnDismissListener { goFullscreen() }
+                      .show()
+              }
+
+              /** A physical pad took over: the touch pad is out of the way until the screen is touched. */'''
+          new = '''        val menuDialog = AlertDialog.Builder(this)
+                      .setTitle(R.string.paused)
+                      .setItems(labels.map { it.first }.toTypedArray()) { dialog, which ->
+                          dialog.dismiss()
+                          labels[which].second(dialog)
+                      }
+                      .setOnDismissListener { goFullscreen() }
+                      .create()
+                  menuDialog.show()
+                  menuDialog.window?.let { dialogWindow ->
+                      // Keep the original native list and callbacks, but anchor the panel
+                      // to the left edge in landscape instead of Android's centered default.
+                      val screenWidth = resources.displayMetrics.widthPixels
+                      val panelWidth = (screenWidth * 0.42f).roundToInt().coerceAtLeast(pad(280))
+                      dialogWindow.setGravity(Gravity.START or Gravity.CENTER_VERTICAL)
+                      dialogWindow.setLayout(panelWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
+                      dialogWindow.attributes = dialogWindow.attributes.apply {
+                          x = pad(14)
+                      }
+                  }
+              }
+
+              /** A physical pad took over: the touch pad is out of the way until the screen is touched. */'''
+          if s.count(old) != 1:
+              raise SystemExit(f"Pause-menu patch guard failed: expected one exact showMenu block, found {s.count(old)}")
+          p.write_text(s.replace(old, new))
+          print("Pause menu: left anchored, 42% screen width; native actions preserved.")
+          PY
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
