@@ -243,19 +243,81 @@ jobs:
             val defaultOn = key == "fps" || key == "frame_time" || key == "cpu_usage" || key == "cpu_temp"
             checked[index + 1] = hudPrefs.getBoolean(key, defaultOn)
         }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.hud_menu)
-            .setMultiChoiceItems(items, checked) { _, which, isChecked ->
-                if (which == 0) {
-                    prefs.showStats = isChecked
-                    hudContainer.visibility = if (isChecked) View.VISIBLE else View.GONE
-                } else {
-                    hudPrefs.edit().putBoolean(keys[which - 1], isChecked).apply()
+        val checklist = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(18), pad(8), pad(18), pad(4))
+            setBackgroundColor(Color.TRANSPARENT)
+        }
+        val showHud = androidx.appcompat.widget.SwitchCompat(this).apply {
+            text = showLabel
+            isChecked = checked[0]
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding(pad(4), pad(8), pad(4), pad(12))
+            setOnCheckedChangeListener { _, enabled ->
+                prefs.showStats = enabled
+                hudContainer.visibility = if (enabled) View.VISIBLE else View.GONE
+            }
+        }
+        checklist.addView(showHud, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        val grid = android.widget.GridLayout(this).apply {
+            columnCount = 2
+            rowCount = (keys.size + 1) / 2
+            useDefaultMargins = false
+            alignmentMode = android.widget.GridLayout.ALIGN_BOUNDS
+        }
+        keys.forEachIndexed { index, key ->
+            val check = androidx.appcompat.widget.AppCompatCheckBox(this).apply {
+                text = labels[index]
+                isChecked = checked[index + 1]
+                setTextColor(Color.WHITE)
+                textSize = 13f
+                minHeight = pad(44)
+                setPadding(pad(3), pad(5), pad(5), pad(5))
+                buttonTintList = android.content.res.ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(Color.rgb(214, 177, 91), Color.LTGRAY),
+                )
+                setOnCheckedChangeListener { _, enabled ->
+                    hudPrefs.edit().putBoolean(key, enabled).apply()
                 }
             }
+            val cell = android.widget.GridLayout.LayoutParams().apply {
+                width = 0
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                columnSpec = android.widget.GridLayout.spec(index % 2, 1f)
+                rowSpec = android.widget.GridLayout.spec(index / 2)
+                setMargins(pad(2), pad(1), pad(6), pad(1))
+            }
+            grid.addView(check, cell)
+        }
+        checklist.addView(grid, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.hud_menu)
+            .setView(checklist)
             .setPositiveButton(android.R.string.ok, null)
             .setOnDismissListener { goFullscreen() }
-            .show()
+            .create()
+        dialog.show()
+        dialog.window?.let { window ->
+            val navy = GradientDrawable().apply {
+                setColor(Color.argb(238, 7, 22, 48))
+                cornerRadius = pad(14).toFloat()
+                setStroke(pad(1), Color.argb(180, 214, 177, 91))
+            }
+            window.setBackgroundDrawable(navy)
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window.setDimAmount(0.22f)
+            window.setLayout(
+                minOf(pad(420), (resources.displayMetrics.widthPixels * 0.92f).roundToInt()),
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.rgb(214, 177, 91))
     }
           '''
           if 'prefs.hudLevel' not in old_dialog or 'setSingleChoiceItems' not in old_dialog:
