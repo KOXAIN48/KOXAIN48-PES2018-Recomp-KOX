@@ -1394,6 +1394,79 @@ jobs:
           print("KOX SHADER tab, persisted UI controls, presets and native option dispatch added.")
           PY
 
+      - name: Apply persistent draggable KOX FPS HUD
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+          s = p.read_text(encoding="utf-8")
+          anchor = """        hudContainer.addView(
+                      statsText,
+                      FrameLayout.LayoutParams(
+                          ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                          Gravity.TOP or Gravity.START,
+                      )
+                  )
+          """
+          if "kox_fps_hud_drag" not in s:
+              if s.count(anchor) != 1:
+                  raise SystemExit("FPS HUD layout anchor mismatch")
+              replacement = anchor + """
+                  // kox_fps_hud_drag: restore and persist free HUD position.
+                  val hudPositionStore = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
+                  val initialHudParams = statsText.layoutParams as FrameLayout.LayoutParams
+                  initialHudParams.leftMargin = hudPositionStore.getInt("x", pad(12)).coerceAtLeast(0)
+                  initialHudParams.topMargin = hudPositionStore.getInt("y", pad(12)).coerceAtLeast(0)
+                  statsText.layoutParams = initialHudParams
+                  var hudDownX = 0f
+                  var hudDownY = 0f
+                  var hudStartLeft = 0
+                  var hudStartTop = 0
+                  var hudDragged = false
+                  statsText.setOnTouchListener { view, event ->
+                      when (event.actionMasked) {
+                          MotionEvent.ACTION_DOWN -> {
+                              val lp = view.layoutParams as FrameLayout.LayoutParams
+                              hudDownX = event.rawX
+                              hudDownY = event.rawY
+                              hudStartLeft = lp.leftMargin
+                              hudStartTop = lp.topMargin
+                              hudDragged = false
+                              true
+                          }
+                          MotionEvent.ACTION_MOVE -> {
+                              val dx = (event.rawX - hudDownX).roundToInt()
+                              val dy = (event.rawY - hudDownY).roundToInt()
+                              if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > pad(5)) hudDragged = true
+                              if (hudDragged) {
+                                  val lp = view.layoutParams as FrameLayout.LayoutParams
+                                  lp.gravity = Gravity.TOP or Gravity.START
+                                  lp.leftMargin = (hudStartLeft + dx).coerceIn(0, (hudContainer.width - view.width).coerceAtLeast(0))
+                                  lp.topMargin = (hudStartTop + dy).coerceIn(0, (hudContainer.height - view.height).coerceAtLeast(0))
+                                  view.layoutParams = lp
+                              }
+                              true
+                          }
+                          MotionEvent.ACTION_UP -> {
+                              val lp = view.layoutParams as FrameLayout.LayoutParams
+                              hudPositionStore.edit().putInt("x", lp.leftMargin).putInt("y", lp.topMargin).apply()
+                              if (!hudDragged) view.performClick()
+                              true
+                          }
+                          MotionEvent.ACTION_CANCEL -> true
+                          else -> false
+                      }
+                  }
+          """
+              s = s.replace(anchor, replacement, 1)
+              p.write_text(s, encoding="utf-8")
+          if "kox_fps_hud_drag" not in s or 'putInt("x"' not in s or 'putInt("y"' not in s:
+              raise SystemExit("FPS HUD drag persistence verification failed")
+          print("FPS HUD can be dragged freely and its position persists across matches.")
+          PY
+
       - name: Apply KOX navy-gold launcher UI
         run: |
           python3 ui/apply_navy_gold_ui.py upstream
