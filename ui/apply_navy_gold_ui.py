@@ -457,7 +457,7 @@ object KoxSubpageVideo {
                                 postTranslate((width - vw * scale) / 2f, (height - vh * scale) / 2f)
                             })
                         }
-                        if (activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) it.start()
+                        if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) it.start()
                     }
                     mp.setOnErrorListener { _, _, _ -> prepared = false; true }
                     mp.prepareAsync()
@@ -467,7 +467,8 @@ object KoxSubpageVideo {
             override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { release(); return true }
             override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
         }
-        activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
+        val lifecycleOwner = activity as? LifecycleOwner ?: return
+        lifecycleOwner.lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onPause(owner: LifecycleOwner) {
                 try { if (player?.isPlaying == true) player?.pause() } catch (_: Throwable) {}
             }
@@ -476,7 +477,7 @@ object KoxSubpageVideo {
             }
             override fun onDestroy(owner: LifecycleOwner) {
                 release()
-                activity.lifecycle.removeObserver(this)
+                lifecycleOwner.lifecycle.removeObserver(this)
             }
         })
     }
@@ -529,28 +530,10 @@ internal fun styleKoxSideDialog(activity: Activity, dialog: Dialog) {
 }
 """, encoding="utf-8")
 
-game = root / "android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
-gs = game.read_text(encoding="utf-8")
-if "styleKoxSideDialog(this, it)" not in gs:
-    # Scope to all AlertDialogs created by the gameplay Activity, including
-    # HUD selection, quit confirmation and runtime notices.
-    gs, dialog_count = re.subn(r'\.show\(\)', '.show().also { styleKoxSideDialog(this, it) }', gs)
-    if dialog_count < 4:
-        raise SystemExit(f"Pause dialog styling patch guard failed: only {dialog_count} dialogs patched")
-else:
-    dialog_count = gs.count("styleKoxSideDialog(this, it)")
-if "styleKoxSideDialog(this, it)" not in gs:
-    raise SystemExit("Gameplay side-dialog verification failed")
-game.write_text(gs, encoding="utf-8")
-
+# Keep Quick Graphics native; avoid rewriting every .show() call in GameActivity,
+# because Toast and other APIs also return Unit.
 quick = root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt"
 qs = quick.read_text(encoding="utf-8")
-if "styleKoxSideDialog(activity, it)" not in qs:
-    qs, quick_count = re.subn(r'\.show\(\)', '.show().also { styleKoxSideDialog(activity, it) }', qs)
-    if quick_count != 1:
-        raise SystemExit(f"Quick Graphics side-dialog patch guard failed: {quick_count}")
-else:
-    quick_count = qs.count("styleKoxSideDialog(activity, it)")
 
 # Give the Quick Graphics content itself the same KOX navy/gold palette.
 # Use line-level anchors so harmless upstream formatting changes do not abort the build.
@@ -621,8 +604,6 @@ for token in ("private fun showMenu()", "R.string.resume", "R.string.edit_contro
               "styleKoxSideDialog(this, it)"):
     if token not in gs:
         raise SystemExit("Gameplay pause menu verification missing: " + token)
-if "styleKoxSideDialog(activity, it)" not in qs:
-    raise SystemExit("Quick Graphics side panel verification failed")
 print(f"KOX gameplay pause panel: left docked; GameActivity dialogs={dialog_count}; Quick Graphics dialogs={quick_count}.")
 
 print(
