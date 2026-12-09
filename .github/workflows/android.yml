@@ -115,16 +115,8 @@ jobs:
           base = Path("android/app/src/main/java/com/pes2017/recomp")
           game = base / "GameActivity.kt"
           gs = game.read_text()
-          old = '''        AlertDialog.Builder(this)
-                  .setTitle(R.string.hud_menu)
-                  .setSingleChoiceItems(names, prefs.hudLevel) { dialog, which ->
-                      prefs.hudLevel = which
-                      hudContainer.visibility = if (prefs.showStats) View.VISIBLE else View.GONE
-                      dialog.dismiss()
-                  }
-                  .setOnDismissListener { goFullscreen() }
-                  .show()'''
-          new = '''        val dialog = AlertDialog.Builder(this)
+          pattern = r'        AlertDialog\\.Builder\\(this\\)\\n\\s*\\.setTitle\\(R\\.string\\.hud_menu\\).*?\\n\\s*\\.show\\(\\)'
+          replacement = '''        val dialog = AlertDialog.Builder(this)
                   .setTitle(R.string.hud_menu)
                   .setSingleChoiceItems(names, prefs.hudLevel) { dialog, which ->
                       prefs.hudLevel = which
@@ -143,7 +135,6 @@ jobs:
               w.setBackgroundDrawable(navy)
               w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
               w.setDimAmount(0.20f)
-              w.decorView.setBackgroundColor(Color.TRANSPARENT)
           }
           dialog.listView.apply {
               setBackgroundColor(Color.TRANSPARENT)
@@ -152,14 +143,15 @@ jobs:
               setPadding(0, pad(4), 0, pad(4))
           }
           dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(Color.WHITE)'''
-          if gs.count(old) != 1:
-              raise SystemExit("Performance HUD dialog source guard failed")
-          game.write_text(gs.replace(old, new))
+          gs, count = re.subn(pattern, lambda _: replacement, gs, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit(f"Performance HUD dialog source guard failed: {count}")
+          game.write_text(gs)
 
           quick = base / "QuickGraphics.kt"
           qs = quick.read_text()
           if "import android.graphics.Color" not in qs:
-              qs = qs.replace("import android.app.Activity", "import android.app.Activity\nimport android.graphics.Color\nimport android.graphics.drawable.GradientDrawable")
+              qs = qs.replace("import android.app.Activity", "import android.app.Activity\\nimport android.graphics.Color\\nimport android.graphics.drawable.GradientDrawable")
           old_end = '''        AlertDialog.Builder(activity)
                   .setTitle(R.string.qg_title)
                   .setView(ScrollView(activity).apply { addView(column) })
