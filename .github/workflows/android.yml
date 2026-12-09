@@ -373,8 +373,8 @@ jobs:
                     if (prefs.developerTools) append("  [▼]")
                 }
           '''
-          render_pattern = r'(?ms)^                // As much as the player asked for \\(Prefs\\.hudLevel\\).*?^                \\}\\n'
-          s, render_count = re.subn(render_pattern, lambda _: new_render.rstrip() + "\\n", s, count=1)
+          render_pattern = r'(?ms)^                // As much as the player asked for \(Prefs\.hudLevel\).*?^                \}\n'
+          s, render_count = re.subn(render_pattern, lambda _: new_render.rstrip() + "\n", s, count=1)
           if render_count != 1:
               raise SystemExit(f"HUD render block regex guard failed: expected 1, found {render_count}")
 
