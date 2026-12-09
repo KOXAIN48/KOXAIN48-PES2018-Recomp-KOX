@@ -396,7 +396,7 @@ for name in ("activity_patches.xml", "activity_settings.xml", "activity_driver.x
     # Remove the faded player artwork from Settings; video is its backdrop.
     # Remove only the static launcher player artwork; preserve tab icons and other ImageViews.
     page_text, removed_player_art = re.subn(
-        r'<ImageView\\b(?:(?!</ImageView>).)*?android:src="@drawable/launcher_players"(?:(?!</ImageView>).)*?</ImageView>\\s*',
+        r'<ImageView\b(?:(?!</ImageView>).)*?android:src="@drawable/launcher_players"(?:(?!</ImageView>).)*?</ImageView>\s*',
         '',
         page_text,
         count=1,
