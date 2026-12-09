@@ -25,7 +25,7 @@ jobs:
           path: upstream
           persist-credentials: false
 
-      - name: Move in-game pause menu to the left side
+      - name: Replace pause dialog with compact KOX slide-out panel
         working-directory: upstream
         shell: bash
         run: |
@@ -44,33 +44,65 @@ jobs:
               }
 
               /** A physical pad took over: the touch pad is out of the way until the screen is touched. */'''
-          new = '''        val menuDialog = AlertDialog.Builder(this)
-                      .setTitle(R.string.paused)
-                      .setItems(labels.map { it.first }.toTypedArray()) { dialog, which ->
-                          dialog.dismiss()
-                          labels[which].second(dialog)
+          new = '''        val menuDialog = android.app.Dialog(this)
+                  menuDialog.setContentView(LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      val panelWidth = minOf(pad(300), (resources.displayMetrics.widthPixels * 0.38f).roundToInt())
+                      setPadding(pad(20), pad(16), pad(20), pad(16))
+                      background = GradientDrawable().apply {
+                          setColor(Color.argb(232, 7, 22, 48))
+                          cornerRadius = pad(14).toFloat()
+                          setStroke(pad(1), Color.argb(150, 194, 157, 82))
                       }
-                      .setOnDismissListener { goFullscreen() }
-                      .create()
+                      elevation = pad(18).toFloat()
+                      addView(TextView(this@GameActivity).apply {
+                          text = getString(R.string.paused)
+                          setTextColor(Color.WHITE)
+                          textSize = 20f
+                          setTypeface(typeface, Typeface.BOLD)
+                          setPadding(0, 0, 0, pad(10))
+                      }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                      labels.forEachIndexed { index, entry ->
+                          addView(TextView(this@GameActivity).apply {
+                              text = entry.first
+                              setTextColor(Color.WHITE)
+                              textSize = 15f
+                              gravity = Gravity.CENTER_VERTICAL
+                              setPadding(pad(10), pad(10), pad(8), pad(10))
+                              isClickable = true
+                              isFocusable = true
+                              setBackgroundResource(android.R.drawable.list_selector_background)
+                              setOnClickListener {
+                                  menuDialog.dismiss()
+                                  entry.second(menuDialog)
+                              }
+                          }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                              if (index > 0) topMargin = pad(2)
+                          })
+                      }
+                  })
+                  menuDialog.setOnDismissListener { goFullscreen() }
                   menuDialog.show()
                   menuDialog.window?.let { dialogWindow ->
-                      // Keep the original native list and callbacks, but anchor the panel
-                      // to the left edge in landscape instead of Android's centered default.
-                      val screenWidth = resources.displayMetrics.widthPixels
-                      val panelWidth = (screenWidth * 0.42f).roundToInt().coerceAtLeast(pad(280))
+                      val panelWidth = minOf(pad(300), (resources.displayMetrics.widthPixels * 0.38f).roundToInt())
+                      dialogWindow.setBackgroundDrawableResource(android.R.color.transparent)
+                      dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                      dialogWindow.setDimAmount(0.28f)
                       dialogWindow.setGravity(Gravity.START or Gravity.CENTER_VERTICAL)
                       dialogWindow.setLayout(panelWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
-                      dialogWindow.attributes = dialogWindow.attributes.apply {
-                          x = pad(14)
-                      }
+                      dialogWindow.attributes = dialogWindow.attributes.apply { x = pad(12) }
+                  }
+                  menuDialog.findViewById<View>(android.R.id.content)?.let { content ->
+                      content.translationX = -pad(300).toFloat()
+                      content.animate().translationX(0f).setDuration(220).start()
                   }
               }
 
               /** A physical pad took over: the touch pad is out of the way until the screen is touched. */'''
           if s.count(old) != 1:
-              raise SystemExit(f"Pause-menu patch guard failed: expected one exact showMenu block, found {s.count(old)}")
+              raise SystemExit(f"Pause-menu source guard failed: found {s.count(old)} matching original blocks")
           p.write_text(s.replace(old, new))
-          print("Pause menu: left anchored, 42% screen width; native actions preserved.")
+          print("KOX pause menu converted to compact left slide-out navy translucent panel.")
           PY
 
       - name: Set up JDK 17
