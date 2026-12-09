@@ -54,7 +54,10 @@ jobs:
               )
               if loaded_re and not imported_re:
                   raise SystemExit(f"Embedded Python block {index} uses re without importing it")
-          print(f"Embedded Python preflight passed: {len(blocks)} scripts compiled.")
+          for script in ("ui/apply_navy_gold_ui.py", "ui/kox_two_column.py", "ui/validate_native_ui.py"):
+              tree = ast.parse(Path(script).read_text(encoding="utf-8"), filename=script)
+              compile(tree, script, "exec")
+          print(f"Embedded Python preflight passed: {len(blocks)} workflow blocks and 3 UI scripts compiled.")
           PY
 
       - name: Port tested v1.0.3 aspect-preserving widescreen renderer
