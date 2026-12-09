@@ -33,34 +33,9 @@
         android:paddingTop="8dp"
         android:paddingBottom="4dp">
 
-        <LinearLayout
+        <View
             android:layout_width="match_parent"
-            android:layout_height="132dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:layout_width="120dp"
-                android:layout_height="120dp"
-                android:adjustViewBounds="true"
-                android:scaleType="fitCenter"
-                android:src="@drawable/kox_logo"
-                android:contentDescription="@string/wordmark" />
-
-            <TextView
-                android:id="@+id/version_tag"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="end|center_vertical"
-                android:text="PES2018 BY KOXAIN"
-                android:textColor="@color/pes_gold"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.08"
-                tools:ignore="HardcodedText" android:visibility="gone"
-                />
-        </LinearLayout>
+            android:layout_height="8dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -79,17 +54,34 @@
                 android:orientation="vertical"
                 android:padding="10dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="MAIN MENU"
-                    android:textColor="@color/pes_gold"
-                    android:textStyle="bold"
-                    android:textSize="12sp"
-                    android:letterSpacing="0.12"
-                    android:paddingStart="4dp"
-                    android:paddingBottom="4dp"
-                    tools:ignore="HardcodedText" />
+                    android:layout_height="64dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="2dp"
+                    android:paddingBottom="5dp">
+
+                    <ImageView
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_marginEnd="10dp"
+                        android:adjustViewBounds="true"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/kox_logo"
+                        android:contentDescription="@string/wordmark"
+                        android:visibility="visible" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="MAIN MENU"
+                        android:textColor="@color/pes_gold"
+                        android:textStyle="bold"
+                        android:textSize="14sp"
+                        android:letterSpacing="0.12"
+                        tools:ignore="HardcodedText" />
+                </LinearLayout>
 
                 <ScrollView
                     android:layout_width="match_parent"
