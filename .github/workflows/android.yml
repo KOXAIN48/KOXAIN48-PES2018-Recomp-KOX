@@ -284,7 +284,7 @@ jobs:
 
           layout = Path("android/app/src/main/res/layout/activity_settings.xml")
           xml = layout.read_text(encoding="utf-8")
-          start = xml.index('                    <RadioGroup\\n                        android:id="@+id/hud_level"')
+          start = xml.index('                    <RadioGroup\n                        android:id="@+id/hud_level"')
           end_marker = '                    </RadioGroup>'
           end = xml.index(end_marker, start) + len(end_marker)
           replacement = '''                    <androidx.appcompat.widget.SwitchCompat
@@ -301,11 +301,11 @@ jobs:
           text = strings.read_text(encoding="utf-8")
           text = text.replace('<string name="section_hud">Performance HUD</string>', '<string name="section_hud">FPS HUD</string>')
           text = text.replace('<string name="hud_menu">Performance HUD</string>', '<string name="hud_menu">FPS HUD</string>')
-          text = text.replace('<string name="hud_level_hint">The readout in the top-left corner of a match. Minimal: frames per second. Normal: adds frame time and temperature. Complete: adds CPU, memory and textures on a second line. Also in a match: pause and choose \\u201cPerformance HUD\\u201d.</string>', '<string name="hud_level_hint">Choose which performance metrics appear during a match. Open Pause, then FPS HUD to select individual metrics.</string>')
+          text = text.replace('<string name="hud_level_hint">The readout in the top-left corner of a match. Minimal: frames per second. Normal: adds frame time and temperature. Complete: adds CPU, memory and textures on a second line. Also in a match: pause and choose \\u201cPerformance HUD\u201d.</string>', '<string name="hud_level_hint">Choose which performance metrics appear during a match. Open Pause, then FPS HUD to select individual metrics.</string>')
           if '<string name="hud_enabled">' not in text:
-              text = text.replace('<string name="hud_off">Off</string>', '<string name="hud_enabled">Show FPS HUD</string>\\n    <string name="hud_off">Off</string>')
+              text = text.replace('<string name="hud_off">Off</string>', '<string name="hud_enabled">Show FPS HUD</string>\n    <string name="hud_off">Off</string>')
           if '<string name="hud_checklist_hint">' not in text:
-              text = text.replace('<string name="hud_level_hint">', '<string name="hud_checklist_hint">Choose which metrics appear in-game. Pause the match and open FPS HUD to configure individual checkboxes.</string>\\n    <string name="hud_level_hint">')
+              text = text.replace('<string name="hud_level_hint">', '<string name="hud_checklist_hint">Choose which metrics appear in-game. Pause the match and open FPS HUD to configure individual checkboxes.</string>\n    <string name="hud_level_hint">')
           strings.write_text(text, encoding="utf-8")
           print("Settings no longer offers Off/Minimal/Normal/Complete; it has a Show FPS HUD switch and directs metric selection to the in-game checklist.")
           PY
