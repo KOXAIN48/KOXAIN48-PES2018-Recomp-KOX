@@ -148,7 +148,19 @@ jobs:
               raise SystemExit(f"Performance HUD dialog source guard failed: {count}")
           game.write_text(gs)
 
-          print("KOX Performance HUD dialog uses translucent navy/gold styling.")
+          # Rename only the pause-menu entry; keep the existing HUD settings action.
+          strings = Path("android/app/src/main/res/values/strings.xml")
+          if not strings.is_file():
+              raise SystemExit("Android strings.xml missing; FPS HUD label patch aborted")
+          xml = strings.read_text(encoding="utf-8")
+          old_label = '<string name="hud_menu">Performance HUD</string>'
+          new_label = '<string name="hud_menu">FPS HUD</string>'
+          if xml.count(old_label) != 1:
+              raise SystemExit(f"FPS HUD label source guard failed: expected one exact label, found {xml.count(old_label)}")
+          strings.write_text(xml.replace(old_label, new_label), encoding="utf-8")
+
+          print("KOX FPS HUD label replaces Performance HUD; existing HUD settings action is preserved.")
+          print("KOX HUD dialog uses translucent navy/gold styling.")
           PY
       - name: Set up JDK 17
         uses: actions/setup-java@v4
