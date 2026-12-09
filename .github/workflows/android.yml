@@ -305,9 +305,10 @@ jobs:
         dialog.show()
         dialog.window?.let { window ->
             val navy = GradientDrawable().apply {
-                setColor(Color.argb(238, 7, 22, 48))
+                // Match the translucent navy/gold surface used by the KOX pause panel.
+                setColor(Color.argb(198, 7, 22, 48))
                 cornerRadius = pad(14).toFloat()
-                setStroke(pad(1), Color.argb(180, 214, 177, 91))
+                setStroke(pad(1), Color.argb(155, 214, 177, 91))
             }
             window.setBackgroundDrawable(navy)
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
@@ -317,6 +318,7 @@ jobs:
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
         }
+        dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(Color.WHITE)
         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.rgb(214, 177, 91))
     }
           '''
