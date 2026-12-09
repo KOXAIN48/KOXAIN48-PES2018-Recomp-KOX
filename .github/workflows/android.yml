@@ -34,7 +34,7 @@ jobs:
           from pathlib import Path
 
           source = Path(".github/workflows/android.yml").read_text(encoding="utf-8")
-          pattern = re.compile(r"(?ms)^          python3 - <<'PY'\\n(.*?)^          PY\\s*$")
+          pattern = re.compile(r"(?ms)^          python3 - <<'PY'\n(.*?)^          PY\s*$")
           blocks = pattern.findall(source)
           if not blocks:
               raise SystemExit("No embedded Python patch blocks found")
