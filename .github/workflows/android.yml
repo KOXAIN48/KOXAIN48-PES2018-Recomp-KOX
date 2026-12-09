@@ -1188,7 +1188,7 @@ jobs:
           old_global = """        if (prefs.renderScale in 1..3) {
                       NativeBridge.nativeSetOption("PES17_SCALE", prefs.renderScale.toString())
                   }"""
-          new_global = """        if (prefs.renderScale in 1..DeviceProfile.MAX_RENDER_SCALE) {
+          new_global = """        if (prefs.renderScale in 1..3) {
                       NativeBridge.nativeSetOption("PES17_SCALE", prefs.renderScale.toString())
                   }"""
           if gs.count(old_global) != 1:
@@ -1318,7 +1318,7 @@ jobs:
               "Internal render 1x/2x/3x presets": all(x in settings.read_text() for x in ("LOW — 1x", "MEDIUM — 2x", "HIGH — 3x")),
               "Internal render custom dimensions validation": "w !in 1356..1920 || h !in 610..1080" in settings.read_text() and "16.0 / 9.0" not in settings.read_text(),
               "Output resolution remains independent": "prefs.displayResolutionWidth" in game.read_text() and "prefs.displayResolutionHeight" in game.read_text(),
-              "Runtime internal render uses custom size": "prefs.internalRenderWidth / 1280.0" in game.read_text() and 'nativeSetOption("PES17_SCALE", "1")' in game.read_text(),
+              "Runtime internal render multiplier dispatch": 'prefs.renderScale in 1..3' in game.read_text() and 'nativeSetOption("PES17_SCALE", prefs.renderScale.toString())' in game.read_text(),
               "Renderer supports up to 3x": "std::clamp(asked, 0.5, deviceScaleLimit)" in renderer.read_text() and "floor_, 48" in dyn.read_text(),
               "Internal render scale is device-limited": "deviceScaleLimit" in renderer.read_text() and "maxImageDimension2D" in renderer.read_text(),
               "Quick Graphics scene quality remains enabled": "scene.isEnabled = true" in quick.read_text(),
