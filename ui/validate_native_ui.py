@@ -44,7 +44,7 @@ for f in xml_files:
 
 ids = set()
 uses = set()
-for f in glob.glob(res + "/layout*/*.xml"):
+for f in glob.glob(res + "/**/*.xml", recursive=True):
     try: doc = M.parse(f)
     except Exception: continue
     for n in doc.getElementsByTagName("*"):
@@ -54,7 +54,7 @@ for f in glob.glob(java + "/**/*.kt", recursive=True):
     try: content = open(f, encoding="utf-8").read()
     except Exception: continue
     uses.update(re.findall(r"(?<![\w.])R\.id\.(\w+)", content))
-for item in sorted(uses - ids): bad("R.id missing from layouts", item)
+for item in sorted(uses - ids): bad("R.id missing from XML resources", item)
 print("XML files:", len(xml_files), "| resource refs:", refs, "| Kotlin R.id:", len(uses), "| defined IDs:", len(ids))
 if errors: raise SystemExit("native UI validation failed: %d issue(s)" % errors)
 print("native UI validation passed")
