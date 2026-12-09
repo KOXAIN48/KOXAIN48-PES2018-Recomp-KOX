@@ -239,16 +239,16 @@ jobs:
 
           # Add a dedicated SHADER row without replacing Carry on or existing pause actions.
           menu_anchor = '''        labels.add(getString(R.string.qg_menu) to { _: android.content.DialogInterface ->
-                  QuickGraphics.show(this, prefs, onApply = { quit() }, onClose = { goFullscreen() })
-              })
-              labels.add(getString(R.string.hud_menu) to { _: android.content.DialogInterface -> pickHudLevel() })'''
+                      QuickGraphics.show(this, prefs, onApply = { quit() }, onClose = { goFullscreen() })
+                  })
+                  labels.add(getString(R.string.hud_menu) to { _: android.content.DialogInterface -> pickHudLevel() })'''
           menu_replacement = '''        labels.add(getString(R.string.qg_menu) to { _: android.content.DialogInterface ->
-                  QuickGraphics.show(this, prefs, onApply = { quit() }, onClose = { goFullscreen() })
-              })
-              labels.add(getString(R.string.kox_shader_menu) to { _: android.content.DialogInterface ->
-                  startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_TAB, SettingsActivity.TAB_SHADER))
-              })
-              labels.add(getString(R.string.hud_menu) to { _: android.content.DialogInterface -> pickHudLevel() })'''
+                      QuickGraphics.show(this, prefs, onApply = { quit() }, onClose = { goFullscreen() })
+                  })
+                  labels.add(getString(R.string.kox_shader_menu) to { _: android.content.DialogInterface ->
+                      startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_TAB, SettingsActivity.TAB_SHADER))
+                  })
+                  labels.add(getString(R.string.hud_menu) to { _: android.content.DialogInterface -> pickHudLevel() })'''
           if s.count(menu_anchor) != 1:
               raise SystemExit(f"SHADER pause-menu insertion guard failed: {s.count(menu_anchor)}")
           s = s.replace(menu_anchor, menu_replacement)
