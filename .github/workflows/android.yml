@@ -734,9 +734,14 @@ jobs:
                           if (w == null || h == null || w !in 1356..1920 || h !in 610..1080) {
                               android.widget.Toast.makeText(this, "Invalid size. Use 1356–1920 × 610–1080.", android.widget.Toast.LENGTH_LONG).show()
                           } else {
+                              // Keep the named 1x/2x/3x presets aligned with their
+                              // actual internal render dimensions; custom sizes use nearest tier.
                               val preset = when {
-                                  w >= 3200 -> 3
-                                  w >= 1920 -> 2
+                                  w == 1920 && h == 1080 -> 3
+                                  w == 1600 && h == 720 -> 2
+                                  w == 1356 && h == 610 -> 1
+                                  w >= 1800 || h >= 1000 -> 3
+                                  w >= 1500 || h >= 700 -> 2
                                   else -> 1
                               }
                               prefs.renderScale = preset
