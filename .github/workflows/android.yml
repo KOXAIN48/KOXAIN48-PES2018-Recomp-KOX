@@ -1177,30 +1177,25 @@ jobs:
               raise SystemExit("Adaptive output resolution default verification failed")
           prefs.write_text(ps)
 
-          # Keep the existing global EDRAM multiplier at 1x; the independent scene scale
-          # controls only full-frame render targets and leaves the output buffer separate.
+          # Match v1.0.3 render semantics: PES17_SCALE is the true internal
+          # 1x-4x multiplier; PES17_SCENE_SCALE remains an independent 50%-100%
+          # scene-quality control. Output surface size stays a separate setting.
           game = root / "android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
           gs = game.read_text()
           old_global = """        if (prefs.renderScale in 1..3) {
                       NativeBridge.nativeSetOption("PES17_SCALE", prefs.renderScale.toString())
                   }"""
+          new_global = """        if (prefs.renderScale in 1..DeviceProfile.MAX_RENDER_SCALE) {
+                      NativeBridge.nativeSetOption("PES17_SCALE", prefs.renderScale.toString())
+                  }"""
           if gs.count(old_global) != 1:
               raise SystemExit("Internal render native multiplier anchor mismatch")
-          gs = gs.replace(old_global, '        NativeBridge.nativeSetOption("PES17_SCALE", "1")')
+          gs = gs.replace(old_global, new_global)
           old_scene = '        NativeBridge.nativeSetOption("PES17_SCENE_SCALE", String.format(Locale.US, "%.4f", prefs.sceneScalePercent / 100.0))'
-          new_scene = '''        val internalScale = minOf(
-                      prefs.internalRenderWidth / 1280.0,
-                      prefs.internalRenderHeight / 720.0,
-                  )
-                  val effectiveSceneScale = internalScale * (prefs.sceneScalePercent / 100.0)
-                  NativeBridge.nativeSetOption(
-                      "PES17_SCENE_SCALE",
-                      String.format(Locale.US, "%.4f", effectiveSceneScale.coerceIn(0.5, 3.0)),
-                  )'''
           if gs.count(old_scene) != 1:
               raise SystemExit("Internal render scene-scale dispatch anchor mismatch")
-          game.write_text(gs.replace(old_scene, new_scene))
-
+          game.write_text(gs)
+          
           # Keep the Quick Graphics preset and match-quality slider consistent with custom resolution.
           quick = root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt"
           qs = quick.read_text()
@@ -1213,7 +1208,7 @@ jobs:
           if n_enabled != 2:
               raise SystemExit(f"Quick Graphics scene control enablement mismatch: {n_enabled}")
           old_live_scene = 'NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scene / 100f).toString())'
-          new_live_scene = 'NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scale * v.scene / 100f).coerceIn(0.5f, 3.0f).toString())'
+          new_live_scene = 'NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scene / 100f).coerceIn(0.5f, 1.0f).toString())'
           if qs.count(old_live_scene) == 1:
               qs = qs.replace(old_live_scene, new_live_scene)
           elif qs.count(new_live_scene) == 1:
@@ -1232,7 +1227,7 @@ jobs:
               raise SystemExit("Quick Graphics scale listener dispatch anchor mismatch")
           scale_block = scale_block.replace(
               old_dispatch,
-              old_dispatch + '\n                NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scale * v.scene / 100f).coerceIn(0.5f, 3.0f).toString())',
+              old_dispatch + '\n                NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scene / 100f).coerceIn(0.5f, 1.0f).toString())',
           )
           qs = qs[:scale_listener] + scale_block + qs[fps_listener:]
           quick.write_text(qs)
