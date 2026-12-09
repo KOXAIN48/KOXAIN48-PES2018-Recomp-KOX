@@ -115,7 +115,7 @@ jobs:
           base = Path("android/app/src/main/java/com/pes2017/recomp")
           game = base / "GameActivity.kt"
           gs = game.read_text()
-          pattern = r'        AlertDialog\\.Builder\\(this\\)\\n\\s*\\.setTitle\\(R\\.string\\.hud_menu\\).*?\\n\\s*\\.show\\(\\)'
+          pattern = r'        AlertDialog\.Builder\(this\)\n\s*\.setTitle\(R\.string\.hud_menu\).*?\n\s*\.show\(\)'
           replacement = '''        val dialog = AlertDialog.Builder(this)
                   .setTitle(R.string.hud_menu)
                   .setSingleChoiceItems(names, prefs.hudLevel) { dialog, which ->
