@@ -159,7 +159,7 @@ jobs:
           quick = base / "QuickGraphics.kt"
           qs = quick.read_text()
           if "import android.graphics.Color" not in qs:
-              qs = qs.replace("import android.app.Activity", "import android.app.Activity\\nimport android.graphics.Color\\nimport android.graphics.drawable.GradientDrawable")
+              qs = qs.replace("import android.app.Activity", "import android.app.Activity\nimport android.graphics.Color\nimport android.graphics.drawable.GradientDrawable")
           old_end = '''        AlertDialog.Builder(activity)
                   .setTitle(R.string.qg_title)
                   .setView(ScrollView(activity).apply { addView(column) })
