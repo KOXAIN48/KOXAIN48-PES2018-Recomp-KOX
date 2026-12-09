@@ -1308,7 +1308,7 @@ jobs:
           }
           for key, value in additions.items():
               if f'<string name="{key}">' not in text:
-                  text = text.replace("</resources>", f'    <string name="{key}">{value}</string>\\n</resources>')
+                  text = text.replace("</resources>", f'    <string name="{key}">{value}</string>\n</resources>')
           strings.write_text(text, encoding="utf-8")
 
           settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
