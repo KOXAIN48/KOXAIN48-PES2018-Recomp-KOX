@@ -1080,9 +1080,8 @@ jobs:
           if qs.count(old_preset_scale) != 1:
               raise SystemExit("Quick Graphics preset multiplier patch guard failed")
           qs = qs.replace(old_preset_scale, new_preset_scale)
-          qs, n_enabled = re.subn(r'scene\.isEnabled = v\.scale == 1', 'scene.isEnabled = true', qs)
-          if n_enabled != 2:
-              raise SystemExit(f"Quick Graphics scene control enablement mismatch: {n_enabled}")
+          if qs.count("scene.isEnabled = v.scale == 1") != 2:
+              raise SystemExit("Quick Graphics scene-quality gating is missing or duplicated")
           old_live_scene = 'NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scene / 100f).toString())'
           new_live_scene = 'NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scene / 100f).coerceIn(0.5f, 1.0f).toString())'
           if qs.count(old_live_scene) == 1:
@@ -1123,7 +1122,7 @@ jobs:
               "Runtime internal render multiplier dispatch": 'prefs.renderScale in 1..3' in game.read_text() and 'nativeSetOption("PES17_SCALE", prefs.renderScale.toString())' in game.read_text(),
               "Renderer accepts native 1x-3x multiplier": 'env::Number("PES17_SCALE", 1), 1, 3' in renderer.read_text(),
               "Renderer clamps multiplier to device image limit": "while (g.scale > 1 && 4096 * g.scale > properties.limits.maxImageDimension2D)" in renderer.read_text(),
-              "Quick Graphics scene quality remains enabled": "scene.isEnabled = true" in quick.read_text(),
+              "Quick Graphics scene quality is correctly gated to native 1x mode": quick.read_text().count("scene.isEnabled = v.scale == 1") == 2,
           }
           for name, ok in checks.items():
               print(f"{name}: {'OK' if ok else 'MISSING'}")
