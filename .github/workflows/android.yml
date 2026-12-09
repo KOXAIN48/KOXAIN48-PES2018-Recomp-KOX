@@ -101,8 +101,25 @@ jobs:
               /** A physical pad took over: the touch pad is out of the way until the screen is touched. */'''
           if s.count(old) != 1:
               raise SystemExit(f"Pause-menu source guard failed: found {s.count(old)} matching original blocks")
-          p.write_text(s.replace(old, new))
-          print("KOX pause menu converted to compact left slide-out navy translucent panel.")
+          s = s.replace(old, new)
+
+          # Add a dedicated SHADER row without replacing Carry on or existing pause actions.
+          menu_anchor = '''        labels.add(getString(R.string.qg_menu) to { _: android.content.DialogInterface ->
+                  QuickGraphics.show(this, prefs, onApply = { quit() }, onClose = { goFullscreen() })
+              })
+              labels.add(getString(R.string.hud_menu) to { _: android.content.DialogInterface -> pickHudLevel() })'''
+          menu_replacement = '''        labels.add(getString(R.string.qg_menu) to { _: android.content.DialogInterface ->
+                  QuickGraphics.show(this, prefs, onApply = { quit() }, onClose = { goFullscreen() })
+              })
+              labels.add(getString(R.string.kox_shader_menu) to { _: android.content.DialogInterface ->
+                  startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_TAB, SettingsActivity.TAB_SHADER))
+              })
+              labels.add(getString(R.string.hud_menu) to { _: android.content.DialogInterface -> pickHudLevel() })'''
+          if s.count(menu_anchor) != 1:
+              raise SystemExit(f"SHADER pause-menu insertion guard failed: {s.count(menu_anchor)}")
+          s = s.replace(menu_anchor, menu_replacement)
+          p.write_text(s)
+          print("KOX pause menu gains a dedicated SHADER item; existing Carry on and other actions remain intact.")
           PY
 
       - name: Apply KOX translucent navy dialog styling
@@ -147,6 +164,13 @@ jobs:
           if count != 1:
               raise SystemExit(f"Performance HUD dialog source guard failed: {count}")
           game.write_text(gs)
+
+          # Add the dedicated pause-menu shader label.
+          strings = Path("android/app/src/main/res/values/strings.xml")
+          xml = strings.read_text(encoding="utf-8")
+          if '<string name="kox_shader_menu">' not in xml:
+              xml = xml.replace('</resources>', '    <string name="kox_shader_menu">SHADER</string>\\n</resources>')
+              strings.write_text(xml, encoding="utf-8")
 
           # Rename only the pause-menu entry; keep the existing HUD settings action.
           strings = Path("android/app/src/main/res/values/strings.xml")
@@ -336,6 +360,12 @@ jobs:
           from pathlib import Path
           settings = Path("android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt")
           source = settings.read_text(encoding="utf-8")
+          tab_anchor = '        const val TAB_FILES = 3'
+          if 'const val TAB_SHADER = 4' not in source:
+              if source.count(tab_anchor) != 1:
+                  raise SystemExit("SHADER tab constant insertion anchor mismatch")
+              source = source.replace(tab_anchor, tab_anchor + '\\n        const val TAB_SHADER = 4')
+              settings.write_text(source, encoding="utf-8")
           old = '''        // Off / Minimal / Normal / Complete, in Prefs.HUD_* order.
           val hudChoices = intArrayOf(R.id.hud_off, R.id.hud_minimal, R.id.hud_normal, R.id.hud_complete)
           val hudLevel: android.widget.RadioGroup = findViewById(R.id.hud_level)
