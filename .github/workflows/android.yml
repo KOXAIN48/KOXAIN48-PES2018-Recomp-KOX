@@ -25,6 +25,140 @@ jobs:
           path: upstream
           persist-credentials: false
 
+      - name: Port tested v1.0.3 aspect-preserving widescreen renderer
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path(".")
+          main = root / "runtime/main.cpp"
+          ms = main.read_text()
+          widened = r'''    // PES17_ASPECT=<width/height>: compose the guest cameras for the display's
+              // actual shape, then fit the resulting frame at that same aspect. The
+              // camera and presenter changes cancel, preserving the picture's geometry.
+              void Widen()
+              {
+                  const double aspect = env::Real("PES17_ASPECT");
+                  if (aspect < 1.2 || aspect > 3.0 ||
+                      (aspect <= 16.0 / 9.0 + 0.01 && aspect >= 16.0 / 9.0 - 0.01))
+                      return;
+                  const float value = float(aspect);
+                  uint32_t bits;
+                  std::memcpy(&bits, &value, 4);
+                  for (uint32_t address : { T_DATA_Aspect16x9, T_DATA_Aspect16x9b, T_DATA_Aspect16x9c })
+                  {
+                      be32* word = GuestPtr<be32>(address);
+                      if (uint32_t(*word) != 0x3FE38E39u)
+                      {
+                          LOGW("widescreen: %08X holds %08X, not 16:9; left alone", address, uint32_t(*word));
+                          continue;
+                      }
+                      *word = bits;
+                  }
+                  // The reciprocal paired with the first aspect constant is used
+                  // by the title's rectangle-fit calculation; update it as a pair.
+                  const float reciprocal = float(1.0 / aspect);
+                  uint32_t reciprocalBits;
+                  std::memcpy(&reciprocalBits, &reciprocal, 4);
+                  be32* word = GuestPtr<be32>(T_DATA_Aspect9x16);
+                  if (uint32_t(*word) != 0x3F100000u)
+                      LOGW("widescreen: %08X holds %08X, not 9:16; left alone", T_DATA_Aspect9x16, uint32_t(*word));
+                  else
+                      *word = reciprocalBits;
+                  LOGI("widescreen: cameras at aspect %.4f", aspect);
+              }'''
+          ms, n = re.subn(r'    void Widen\(\)\s*\{.*?\n    \}', widened, ms, count=1, flags=re.S)
+          if n != 1:
+              raise SystemExit(f"main.cpp Widen replacement guard failed: {n}")
+          main.write_text(ms)
+
+          title = root / "runtime/title.h"
+          ts = title.read_text()
+          anchor = "#define T_DATA_Aspect16x9b     0x8236E784u"
+          addition = anchor + """
+          #define T_DATA_Aspect16x9c     0x8203F618u
+          #define T_DATA_Aspect9x16      0x821B15B8u"""
+          if "T_DATA_Aspect16x9c" not in ts:
+              if ts.count(anchor) != 1:
+                  raise SystemExit("title.h aspect constant insertion guard failed")
+              ts = ts.replace(anchor, addition)
+          title.write_text(ts)
+
+          fit = root / "runtime/gpu/vulkan/present_fit.h"
+          fit.parent.mkdir(parents=True, exist_ok=True)
+          fit.write_text(r'''#pragma once
+          // Aspect-preserving destination fit for the Vulkan presenter.
+          #include <algorithm>
+          #include <cstdint>
+
+          namespace vk::presentfit
+          {
+              struct Rect { int32_t x0 = 0, y0 = 0, x1 = 0, y1 = 0; };
+
+              inline Rect Fit(uint32_t frameWidth, uint32_t frameHeight,
+                              uint32_t extentWidth, uint32_t extentHeight,
+                              double aspect, bool fill)
+              {
+                  if (fill) return { 0, 0, int32_t(extentWidth), int32_t(extentHeight) };
+                  if (aspect >= 1.2 && aspect <= 3.0 &&
+                      (aspect > 16.0 / 9.0 + 0.01 || aspect < 16.0 / 9.0 - 0.01))
+                      frameWidth = std::max(uint32_t(frameHeight * aspect + 0.5), 1u);
+                  const uint64_t byWidth = uint64_t(extentWidth) * frameHeight;
+                  const uint64_t byHeight = uint64_t(extentHeight) * frameWidth;
+                  uint32_t width = extentWidth, height = extentHeight;
+                  if (byWidth > byHeight) width = uint32_t(byHeight / frameHeight);
+                  else height = uint32_t(byWidth / frameWidth);
+                  width = std::max(width, 1u);
+                  height = std::max(height, 1u);
+                  Rect rect;
+                  rect.x0 = int32_t((extentWidth - width) / 2);
+                  rect.y0 = int32_t((extentHeight - height) / 2);
+                  rect.x1 = rect.x0 + int32_t(width);
+                  rect.y1 = rect.y0 + int32_t(height);
+                  return rect;
+              }
+          }
+          ''')
+
+          presenter = root / "runtime/gpu/vulkan/presenter.cpp"
+          ps = presenter.read_text()
+          if '#include "present_fit.h"' not in ps:
+              include_anchor = '#include "framegen.h"'
+              if ps.count(include_anchor) != 1:
+                  raise SystemExit("presenter include insertion guard failed")
+              ps = ps.replace(include_anchor, include_anchor + '\n#include "present_fit.h"')
+          letterbox = r'''    // Fit the frame to the screen aspect selected by PES17_ASPECT. The guest
+              // cameras are composed for that same aspect in main.cpp::Widen, so
+              // the wider/narrower frame reaches the full display without distortion.
+              void Letterbox(uint32_t frameWidth, uint32_t frameHeight, VkOffset3D& from, VkOffset3D& to)
+              {
+                  static const double aspect = env::Real("PES17_ASPECT");
+                  const vk::presentfit::Rect rect = vk::presentfit::Fit(
+                      frameWidth, frameHeight, g.extent.width, g.extent.height, aspect, false);
+                  from = { rect.x0, rect.y0, 0 };
+                  to = { rect.x1, rect.y1, 1 };
+              }'''
+          ps, n = re.subn(r'    void Letterbox\(uint32_t frameWidth, uint32_t frameHeight, VkOffset3D& from, VkOffset3D& to\)\s*\{.*?\n    \}', letterbox, ps, count=1, flags=re.S)
+          if n != 1:
+              raise SystemExit(f"presenter.cpp Letterbox replacement guard failed: {n}")
+          presenter.write_text(ps)
+
+          # Fail the workflow early if any part of the renderer port is absent.
+          checks = {
+              "camera aspect constants": all(x in ts for x in ("T_DATA_Aspect16x9c", "T_DATA_Aspect9x16")),
+              "widened camera patch": "T_DATA_Aspect9x16" in ms and "T_DATA_Aspect16x9c" in ms,
+              "fit helper": fit.is_file() and "inline Rect Fit(" in fit.read_text(),
+              "presenter uses aspect fit": '#include "present_fit.h"' in ps and "presentfit::Fit(" in ps,
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("Aspect-preserving renderer port verification failed")
+          PY
+
       - name: Replace pause dialog with compact KOX slide-out panel
         working-directory: upstream
         shell: bash
