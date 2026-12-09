@@ -1114,6 +1114,7 @@ jobs:
           settings.write_text(ss)
 
           # Verify the feature before compiling.
+          renderer = root / "runtime/gpu/vulkan/renderer.cpp"
           checks = {
               "Native 1x/2x/3x render preference": "get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(1, 3)" in prefs.read_text(),
               "Native render multiplier selector": "bar(R.id.render_scale, R.id.render_scale_label, 2, prefs.renderScale - 1" in settings.read_text(),
