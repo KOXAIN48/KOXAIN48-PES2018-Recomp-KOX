@@ -148,52 +148,7 @@ jobs:
               raise SystemExit(f"Performance HUD dialog source guard failed: {count}")
           game.write_text(gs)
 
-          quick = base / "QuickGraphics.kt"
-          qs = quick.read_text()
-          if "import android.graphics.Color" not in qs:
-              qs = qs.replace("import android.app.Activity", "import android.app.Activity\\nimport android.graphics.Color\\nimport android.graphics.drawable.GradientDrawable")
-          pattern = r'        AlertDialog\.Builder\(activity\)\n\s*\.setTitle\(R\.string\.qg_title\).*?\n\s*\.show\(\)'
-          replacement = '''        val dialog = AlertDialog.Builder(activity)
-                  .setTitle(R.string.qg_title)
-                  .setView(ScrollView(activity).apply {
-                      setBackgroundColor(Color.TRANSPARENT)
-                      addView(column)
-                  })
-                  .setNegativeButton(R.string.cancel, null)
-                  .setPositiveButton(R.string.qg_apply) { _, _ ->
-                      val intent = Intent(activity, MainActivity::class.java)
-                          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                          .putExtra(EXTRA_RELAUNCH, true)
-                          .putExtra(X_SCENE, v.scene).putExtra(X_SCALE, v.scale).putExtra(X_MSAA, v.msaa).putExtra(X_FSR, v.fsr)
-                          .putExtra(X_FPS, v.fps).putExtra(X_HEAT, v.heat).putExtra(X_LOADSCALE, v.loadScale)
-                          .putExtra(X_CROWD, v.crowd).putExtra(X_LOWMEM, v.lowMemory).putExtra(X_PRESET, v.preset)
-                      activity.startActivity(intent)
-                      onApply()
-                  }
-                  .setOnDismissListener { onClose() }
-                  .create()
-          dialog.show()
-          dialog.window?.let { w ->
-              val navy = GradientDrawable().apply {
-                  setColor(Color.argb(198, 7, 22, 48))
-                  cornerRadius = px(14).toFloat()
-                  setStroke(px(1), Color.argb(155, 214, 177, 91))
-              }
-              w.setBackgroundDrawable(navy)
-              w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-              w.setDimAmount(0.20f)
-          }
-          dialog.findViewById<View>(androidx.appcompat.R.id.buttonPanel)?.setBackgroundColor(Color.TRANSPARENT)
-          dialog.findViewById<View>(androidx.appcompat.R.id.topPanel)?.setBackgroundColor(Color.TRANSPARENT)
-          dialog.findViewById<View>(androidx.appcompat.R.id.contentPanel)?.setBackgroundColor(Color.TRANSPARENT)
-          dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(214, 177, 91))
-          dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(Color.rgb(214, 177, 91))
-          dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(Color.WHITE)'''
-          qs, count = re.subn(pattern, lambda _: replacement, qs, count=1, flags=re.S)
-          if count != 1:
-              raise SystemExit(f"Graphics dialog footer source guard failed: {count}")
-          quick.write_text(qs)
-          print("KOX HUD and Graphics dialogs now use translucent navy/gold surfaces.")
+          print("KOX Performance HUD dialog uses translucent navy/gold styling.")
           PY
       - name: Set up JDK 17
         uses: actions/setup-java@v4
