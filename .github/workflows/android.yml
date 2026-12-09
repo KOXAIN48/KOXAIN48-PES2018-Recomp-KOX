@@ -338,7 +338,7 @@ jobs:
                     Prefs.HUD_MINIMAL -> String.format(Locale.US, "%d FPS%s", fps, expand)
                     Prefs.HUD_NORMAL -> String.format(Locale.US, "%d FPS%s%s%s", fps, ftPart, tempPart, expand)
                     else -> String.format(
-                        Locale.US, "%d FPS%s%s%s\nCPU %s%s · Tex %dMB%s",
+                        Locale.US, "%d FPS%s%s%s\\nCPU %s%s · Tex %dMB%s",
                         fps, ftPart, tempPart, expand, cpuStr, ramPart, texMb, warmupPart,
                     )
                 }
