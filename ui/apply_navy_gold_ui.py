@@ -394,7 +394,16 @@ for name in ("activity_patches.xml", "activity_settings.xml", "activity_driver.x
     page_text = page_text.replace('android:background="@color/pes_panel"', 'android:background="@drawable/bg_subpage_panel"')
     page_text = page_text.replace('android:background="@color/pes_row"', 'android:background="@drawable/bg_subpage_group"')
     # Remove the faded player artwork from Settings; video is its backdrop.
-    page_text = re.sub(r'    <ImageView.*?    </ImageView>\s*', '', page_text, flags=re.S)
+    # Remove only the static launcher player artwork; preserve tab icons and other ImageViews.
+    page_text, removed_player_art = re.subn(
+        r'<ImageView\\b(?:(?!</ImageView>).)*?android:src="@drawable/launcher_players"(?:(?!</ImageView>).)*?</ImageView>\\s*',
+        '',
+        page_text,
+        count=1,
+        flags=re.S,
+    )
+    if removed_player_art != 1:
+        raise SystemExit(f"Settings static player artwork removal guard failed: {name}: {removed_player_art}")
     page.write_text(page_text, encoding="utf-8")
 
 helper = root / "android/app/src/main/java/com/pes2017/recomp/KoxSubpageVideo.kt"
