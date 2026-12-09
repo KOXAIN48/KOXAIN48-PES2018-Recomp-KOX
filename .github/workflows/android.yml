@@ -152,7 +152,7 @@ jobs:
           qs = quick.read_text()
           if "import android.graphics.Color" not in qs:
               qs = qs.replace("import android.app.Activity", "import android.app.Activity\\nimport android.graphics.Color\\nimport android.graphics.drawable.GradientDrawable")
-          pattern = r'        AlertDialog\\.Builder\\(activity\\)\\n\\s*\\.setTitle\\(R\\.string\\.qg_title\\).*?\\n\\s*\\.show\\(\\)'
+          pattern = r'        AlertDialog\.Builder\(activity\)\n\s*\.setTitle\(R\.string\.qg_title\).*?\n\s*\.show\(\)'
           replacement = '''        val dialog = AlertDialog.Builder(activity)
                   .setTitle(R.string.qg_title)
                   .setView(ScrollView(activity).apply {
