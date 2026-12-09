@@ -1,10 +1,10 @@
 name: KOX PES2018 Android APK
 
 on:
+  workflow_dispatch: {}
   push:
     branches:
       - kox-fps-hud-label
-  workflow_dispatch:
 
 permissions:
   contents: read
