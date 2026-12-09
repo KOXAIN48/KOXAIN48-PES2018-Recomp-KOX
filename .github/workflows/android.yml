@@ -1295,10 +1295,10 @@ jobs:
               xml = xml.replace(page_anchor, shader_page + page_anchor)
           # Five equal-width tabs; compact single-line labels prevent collisions on landscape phones.
           for tab_id in ("tab_graphics", "tab_controls", "tab_advanced", "tab_files", "tab_shader"):
-              pattern = rf'(<Button\\s+android:id="@\\+id/{tab_id}"\\s+style="@style/TabEntry")'
+              pattern = rf'(<Button\s+android:id="@\+id/{tab_id}"\s+style="@style/TabEntry")'
               xml, count = re.subn(
                   pattern,
-                  r'\\1 android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="10sp" android:maxLines="1" android:singleLine="true" android:ellipsize="end"',
+                  r'\1 android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="10sp" android:maxLines="1" android:singleLine="true" android:ellipsize="end"',
                   xml,
                   count=1,
               )
