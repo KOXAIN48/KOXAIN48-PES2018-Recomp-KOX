@@ -50,7 +50,7 @@ jobs:
                       val panelWidth = minOf(pad(300), (resources.displayMetrics.widthPixels * 0.38f).roundToInt())
                       setPadding(pad(20), pad(16), pad(20), pad(16))
                       background = GradientDrawable().apply {
-                          setColor(Color.argb(232, 7, 22, 48))
+                          setColor(Color.argb(198, 7, 22, 48))
                           cornerRadius = pad(14).toFloat()
                           setStroke(pad(1), Color.argb(150, 194, 157, 82))
                       }
@@ -105,6 +105,118 @@ jobs:
           print("KOX pause menu converted to compact left slide-out navy translucent panel.")
           PY
 
+      - name: Apply KOX translucent navy dialog styling
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          base = Path("android/app/src/main/java/com/pes2017/recomp")
+          game = base / "GameActivity.kt"
+          gs = game.read_text()
+          old = '''        AlertDialog.Builder(this)
+                  .setTitle(R.string.hud_menu)
+                  .setSingleChoiceItems(names, prefs.hudLevel) { dialog, which ->
+                      prefs.hudLevel = which
+                      hudContainer.visibility = if (prefs.showStats) View.VISIBLE else View.GONE
+                      dialog.dismiss()
+                  }
+                  .setOnDismissListener { goFullscreen() }
+                  .show()'''
+          new = '''        val dialog = AlertDialog.Builder(this)
+                  .setTitle(R.string.hud_menu)
+                  .setSingleChoiceItems(names, prefs.hudLevel) { dialog, which ->
+                      prefs.hudLevel = which
+                      hudContainer.visibility = if (prefs.showStats) View.VISIBLE else View.GONE
+                      dialog.dismiss()
+                  }
+                  .setOnDismissListener { goFullscreen() }
+                  .create()
+          dialog.show()
+          dialog.window?.let { w ->
+              val navy = GradientDrawable().apply {
+                  setColor(Color.argb(198, 7, 22, 48))
+                  cornerRadius = pad(14).toFloat()
+                  setStroke(pad(1), Color.argb(155, 214, 177, 91))
+              }
+              w.setBackgroundDrawable(navy)
+              w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+              w.setDimAmount(0.20f)
+              w.decorView.setBackgroundColor(Color.TRANSPARENT)
+          }
+          dialog.listView.apply {
+              setBackgroundColor(Color.TRANSPARENT)
+              divider = android.graphics.drawable.ColorDrawable(Color.argb(65, 214, 177, 91))
+              dividerHeight = pad(1)
+              setPadding(0, pad(4), 0, pad(4))
+          }
+          dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(Color.WHITE)'''
+          if gs.count(old) != 1:
+              raise SystemExit("Performance HUD dialog source guard failed")
+          game.write_text(gs.replace(old, new))
+
+          quick = base / "QuickGraphics.kt"
+          qs = quick.read_text()
+          if "import android.graphics.Color" not in qs:
+              qs = qs.replace("import android.app.Activity", "import android.app.Activity\\nimport android.graphics.Color\\nimport android.graphics.drawable.GradientDrawable")
+          old_end = '''        AlertDialog.Builder(activity)
+                  .setTitle(R.string.qg_title)
+                  .setView(ScrollView(activity).apply { addView(column) })
+                  .setNegativeButton(R.string.cancel, null)
+                  .setPositiveButton(R.string.qg_apply) { _, _ ->
+                      val intent = Intent(activity, MainActivity::class.java)
+                          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                          .putExtra(EXTRA_RELAUNCH, true)
+                          .putExtra(X_SCENE, v.scene).putExtra(X_SCALE, v.scale).putExtra(X_MSAA, v.msaa).putExtra(X_FSR, v.fsr)
+                          .putExtra(X_FPS, v.fps).putExtra(X_HEAT, v.heat).putExtra(X_LOADSCALE, v.loadScale)
+                          .putExtra(X_CROWD, v.crowd).putExtra(X_LOWMEM, v.lowMemory).putExtra(X_PRESET, v.preset)
+                      activity.startActivity(intent)
+                      onApply()
+                  }
+                  .setOnDismissListener { onClose() }
+                  .show()'''
+          new_end = '''        val dialog = AlertDialog.Builder(activity)
+                  .setTitle(R.string.qg_title)
+                  .setView(ScrollView(activity).apply {
+                      setBackgroundColor(Color.TRANSPARENT)
+                      addView(column)
+                  })
+                  .setNegativeButton(R.string.cancel, null)
+                  .setPositiveButton(R.string.qg_apply) { _, _ ->
+                      val intent = Intent(activity, MainActivity::class.java)
+                          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                          .putExtra(EXTRA_RELAUNCH, true)
+                          .putExtra(X_SCENE, v.scene).putExtra(X_SCALE, v.scale).putExtra(X_MSAA, v.msaa).putExtra(X_FSR, v.fsr)
+                          .putExtra(X_FPS, v.fps).putExtra(X_HEAT, v.heat).putExtra(X_LOADSCALE, v.loadScale)
+                          .putExtra(X_CROWD, v.crowd).putExtra(X_LOWMEM, v.lowMemory).putExtra(X_PRESET, v.preset)
+                      activity.startActivity(intent)
+                      onApply()
+                  }
+                  .setOnDismissListener { onClose() }
+                  .create()
+          dialog.show()
+          dialog.window?.let { w ->
+              val navy = GradientDrawable().apply {
+                  setColor(Color.argb(198, 7, 22, 48))
+                  cornerRadius = px(14).toFloat()
+                  setStroke(px(1), Color.argb(155, 214, 177, 91))
+              }
+              w.setBackgroundDrawable(navy)
+              w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+              w.setDimAmount(0.20f)
+          }
+          dialog.findViewById<View>(androidx.appcompat.R.id.buttonPanel)?.setBackgroundColor(Color.TRANSPARENT)
+          dialog.findViewById<View>(androidx.appcompat.R.id.topPanel)?.setBackgroundColor(Color.TRANSPARENT)
+          dialog.findViewById<View>(androidx.appcompat.R.id.contentPanel)?.setBackgroundColor(Color.TRANSPARENT)
+          dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(214, 177, 91))
+          dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(Color.rgb(214, 177, 91))
+          dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(Color.WHITE)'''
+          if qs.count(old_end) != 1:
+              raise SystemExit("Graphics dialog footer source guard failed")
+          quick.write_text(qs.replace(old_end, new_end))
+          print("KOX HUD and Graphics dialogs now use translucent navy/gold surfaces.")
+          PY
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
