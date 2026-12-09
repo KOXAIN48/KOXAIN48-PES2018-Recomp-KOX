@@ -264,6 +264,51 @@ jobs:
           p.write_text(s, encoding="utf-8")
           print("FPS HUD now uses independent metric checkboxes; Minimal/Normal/Complete selector removed from the in-game HUD menu.")
           PY
+      - name: Remove HUD level choices from Settings and expose HUD enable switch
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          settings = Path("android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt")
+          source = settings.read_text(encoding="utf-8")
+          old = '''        // Off / Minimal / Normal / Complete, in Prefs.HUD_* order.
+          val hudChoices = intArrayOf(R.id.hud_off, R.id.hud_minimal, R.id.hud_normal, R.id.hud_complete)
+          val hudLevel: android.widget.RadioGroup = findViewById(R.id.hud_level)
+          hudLevel.check(hudChoices[prefs.hudLevel])
+          hudLevel.setOnCheckedChangeListener { _, id -> prefs.hudLevel = hudChoices.indexOf(id).coerceAtLeast(0) }'''
+          new = '''        switch(R.id.hud_enabled, prefs.showStats) { prefs.showStats = it }'''
+          if source.count(old) != 1:
+              raise SystemExit(f"Settings HUD selector guard failed: {source.count(old)}")
+          settings.write_text(source.replace(old, new), encoding="utf-8")
+
+          layout = Path("android/app/src/main/res/layout/activity_settings.xml")
+          xml = layout.read_text(encoding="utf-8")
+          start = xml.index('                    <RadioGroup\\n                        android:id="@+id/hud_level"')
+          end_marker = '                    </RadioGroup>'
+          end = xml.index(end_marker, start) + len(end_marker)
+          replacement = '''                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/hud_enabled"
+                        style="@style/SettingSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/hud_enabled" />'''
+          xml = xml[:start] + replacement + xml[end:]
+          xml = xml.replace('@string/hud_level_hint', '@string/hud_checklist_hint')
+          layout.write_text(xml, encoding="utf-8")
+
+          strings = Path("android/app/src/main/res/values/strings.xml")
+          text = strings.read_text(encoding="utf-8")
+          text = text.replace('<string name="section_hud">Performance HUD</string>', '<string name="section_hud">FPS HUD</string>')
+          text = text.replace('<string name="hud_menu">Performance HUD</string>', '<string name="hud_menu">FPS HUD</string>')
+          text = text.replace('<string name="hud_level_hint">The readout in the top-left corner of a match. Minimal: frames per second. Normal: adds frame time and temperature. Complete: adds CPU, memory and textures on a second line. Also in a match: pause and choose \\u201cPerformance HUD\\u201d.</string>', '<string name="hud_level_hint">Choose which performance metrics appear during a match. Open Pause, then FPS HUD to select individual metrics.</string>')
+          if '<string name="hud_enabled">' not in text:
+              text = text.replace('<string name="hud_off">Off</string>', '<string name="hud_enabled">Show FPS HUD</string>\\n    <string name="hud_off">Off</string>')
+          if '<string name="hud_checklist_hint">' not in text:
+              text = text.replace('<string name="hud_level_hint">', '<string name="hud_checklist_hint">Choose which metrics appear in-game. Pause the match and open FPS HUD to configure individual checkboxes.</string>\\n    <string name="hud_level_hint">')
+          strings.write_text(text, encoding="utf-8")
+          print("Settings no longer offers Off/Minimal/Normal/Complete; it has a Show FPS HUD switch and directs metric selection to the in-game checklist.")
+          PY
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
