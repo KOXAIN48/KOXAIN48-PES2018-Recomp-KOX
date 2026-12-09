@@ -2,8 +2,9 @@ name: KOX PES2018 Android APK
 
 on:
   workflow_dispatch: {}
-  # Automatic builds are paused during the full workflow audit.
-  # Restore the branch filter only after all patches and guards are reviewed.
+  push:
+    branches:
+      - kox-fps-hud-label
 
 permissions:
   contents: read
