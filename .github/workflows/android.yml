@@ -1224,6 +1224,186 @@ jobs:
           if not all(checks.values()):
               raise SystemExit("KOX patch verification failed")
           PY
+      - name: Add KOX SHADER Settings tab and persisted controls
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path(".")
+          layout = root / "android/app/src/main/res/layout/activity_settings.xml"
+          xml = layout.read_text(encoding="utf-8")
+          tab_anchor = '''        <Button
+                      android:id="@+id/tab_files"
+                      style="@style/TabEntry"
+                      android:text="@string/tab_files" />'''
+          tab_new = tab_anchor + '''
+                  <Button
+                      android:id="@+id/tab_shader"
+                      style="@style/TabEntry"
+                      android:text="@string/tab_shader" />'''
+          if "android:id=\"@+id/tab_shader\"" not in xml:
+              if xml.count(tab_anchor) != 1:
+                  raise SystemExit("SHADER tab bar insertion anchor mismatch")
+              xml = xml.replace(tab_anchor, tab_new)
+          page_anchor = '''            <!-- ABOUT: the name, the build, the source and the licence, one page.'''
+          shader_page = '''            <LinearLayout
+                          android:id="@+id/page_shader"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:orientation="vertical"
+                          android:visibility="gone">
+                          <TextView style="@style/SectionHeading"
+                              android:layout_width="match_parent" android:layout_height="wrap_content"
+                              android:text="@string/kox_shader_title" />
+                          <LinearLayout style="@style/SettingGroup">
+                              <androidx.appcompat.widget.SwitchCompat
+                                  android:id="@+id/kox_shader_enabled" style="@style/SettingSwitch"
+                                  android:layout_width="match_parent" android:layout_height="wrap_content"
+                                  android:text="@string/kox_shader_enable" />
+                              <TextView style="@style/SettingHint"
+                                  android:layout_width="match_parent" android:layout_height="wrap_content"
+                                  android:text="@string/kox_shader_hint" />
+                              <TextView android:id="@+id/kox_shader_preset_label" style="@style/SettingLabel"
+                                  android:layout_width="match_parent" android:layout_height="wrap_content"
+                                  android:text="@string/kox_shader_preset" />
+                              <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                                  android:orientation="horizontal">
+                                  <Button android:id="@+id/kox_shader_natural" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/kox_shader_natural" />
+                                  <Button android:id="@+id/kox_shader_hdr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/kox_shader_hdr" />
+                                  <Button android:id="@+id/kox_shader_broadcast" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/kox_shader_broadcast" />
+                              </LinearLayout>
+                              <TextView android:id="@+id/kox_sharpen_label" style="@style/SettingLabel" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                              <SeekBar android:id="@+id/kox_sharpen" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                              <TextView android:id="@+id/kox_clarity_label" style="@style/SettingLabel" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                              <SeekBar android:id="@+id/kox_clarity" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                              <TextView android:id="@+id/kox_hue_label" style="@style/SettingLabel" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                              <SeekBar android:id="@+id/kox_hue" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                              <TextView android:id="@+id/kox_saturation_label" style="@style/SettingLabel" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                              <SeekBar android:id="@+id/kox_saturation" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                              <TextView android:id="@+id/kox_luminance_label" style="@style/SettingLabel" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                              <SeekBar android:id="@+id/kox_luminance" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                          </LinearLayout>
+                      </LinearLayout>
+
+          '''
+          if "android:id=\"@+id/page_shader\"" not in xml:
+              if xml.count(page_anchor) != 1:
+                  raise SystemExit("SHADER page insertion anchor mismatch")
+              xml = xml.replace(page_anchor, shader_page + page_anchor)
+          layout.write_text(xml, encoding="utf-8")
+
+          strings = root / "android/app/src/main/res/values/strings.xml"
+          text = strings.read_text(encoding="utf-8")
+          additions = {
+              "tab_shader": "SHADER",
+              "kox_shader_title": "KOX LIVE SHADER",
+              "kox_shader_enable": "Enable KOX LIVE SHADER",
+              "kox_shader_hint": "Live image controls. Changes are saved immediately and applied when a match starts.",
+              "kox_shader_preset": "SHADER PRESET",
+              "kox_shader_natural": "NATURAL",
+              "kox_shader_hdr": "STADIUM HDR",
+              "kox_shader_broadcast": "BROADCAST",
+          }
+          for key, value in additions.items():
+              if f'<string name="{key}">' not in text:
+                  text = text.replace("</resources>", f'    <string name="{key}">{value}</string>\\n</resources>')
+          strings.write_text(text, encoding="utf-8")
+
+          settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
+          source = settings.read_text(encoding="utf-8")
+          if "const val TAB_SHADER = 4" not in source:
+              anchor = "        const val TAB_FILES = 3"
+              if source.count(anchor) != 1: raise SystemExit("SHADER tab constant anchor mismatch")
+              source = source.replace(anchor, anchor + "\n        const val TAB_SHADER = 4")
+          source = source.replace(
+              "listOf(R.id.tab_graphics, R.id.tab_controls, R.id.tab_advanced, R.id.tab_files)",
+              "listOf(R.id.tab_graphics, R.id.tab_controls, R.id.tab_advanced, R.id.tab_files, R.id.tab_shader)",
+              1,
+          )
+          source = source.replace(
+              "listOf(R.id.page_graphics, R.id.page_controls, R.id.page_advanced, R.id.page_files)",
+              "listOf(R.id.page_graphics, R.id.page_controls, R.id.page_advanced, R.id.page_files, R.id.page_shader)",
+              1,
+          )
+          if "setupKoxShader()" not in source:
+              source = source.replace("        presets()\n", "        presets()\n        setupKoxShader()\n", 1)
+          method_anchor = "    private fun bar("
+          method = r'''    private fun setupKoxShader() {
+                  val store = getSharedPreferences("kox_live_shader", MODE_PRIVATE)
+                  val enabled = findViewById<SwitchCompat>(R.id.kox_shader_enabled)
+                  val rows = listOf(
+                      Triple(R.id.kox_sharpen, R.id.kox_sharpen_label, "Sharpen"),
+                      Triple(R.id.kox_clarity, R.id.kox_clarity_label, "Clarity"),
+                      Triple(R.id.kox_hue, R.id.kox_hue_label, "HSL Hue"),
+                      Triple(R.id.kox_saturation, R.id.kox_saturation_label, "HSL Saturation"),
+                      Triple(R.id.kox_luminance, R.id.kox_luminance_label, "HSL Luminance"),
+                  )
+                  val keys = arrayOf("sharpen", "clarity", "hue", "saturation", "luminance")
+                  val defaults = intArrayOf(25, 15, 180, 100, 100)
+                  val maxima = intArrayOf(100, 100, 360, 200, 200)
+                  val bars = rows.mapIndexed { index, row ->
+                      val seek = findViewById<SeekBar>(row.first)
+                      val label = findViewById<TextView>(row.second)
+                      seek.max = maxima[index]
+                      fun render(value: Int) {
+                          val shown = if (index == 2) value - 180 else value
+                          val suffix = if (index == 2) "°" else "%"
+                          label.text = row.third + ": " + shown + suffix
+                      }
+                      val value = store.getInt(keys[index], defaults[index]).coerceIn(0, maxima[index])
+                      seek.progress = value
+                      render(value)
+                      seek.setOnSeekBarChangeListener(object : Simple() {
+                          override fun onProgressChanged(view: SeekBar, value: Int, fromUser: Boolean) {
+                              render(value)
+                              if (fromUser) store.edit().putInt(keys[index], value).apply()
+                          }
+                      })
+                      seek
+                  }
+                  enabled.isChecked = store.getBoolean("enabled", false)
+                  enabled.setOnCheckedChangeListener { _, checked -> store.edit().putBoolean("enabled", checked).apply() }
+                  fun preset(name: String, values: IntArray) {
+                      store.edit().putString("preset", name).apply()
+                      values.forEachIndexed { index, value ->
+                          store.edit().putInt(keys[index], value).apply()
+                          bars[index].progress = value
+                      }
+                      findViewById<TextView>(R.id.kox_shader_preset_label).text = "SHADER PRESET: " + name
+                  }
+                  findViewById<Button>(R.id.kox_shader_natural).setOnClickListener { preset("Natural", intArrayOf(20, 12, 180, 100, 100)) }
+                  findViewById<Button>(R.id.kox_shader_hdr).setOnClickListener { preset("Stadium HDR", intArrayOf(38, 30, 180, 125, 108)) }
+                  findViewById<Button>(R.id.kox_shader_broadcast).setOnClickListener { preset("Broadcast", intArrayOf(28, 20, 180, 112, 104)) }
+                  findViewById<TextView>(R.id.kox_shader_preset_label).text =
+                      "SHADER PRESET: " + (store.getString("preset", "Custom") ?: "Custom")
+              }
+
+          '''
+          if "private fun setupKoxShader()" not in source:
+              if source.count(method_anchor) != 1: raise SystemExit("SHADER method insertion anchor mismatch")
+              source = source.replace(method_anchor, method + method_anchor)
+          settings.write_text(source, encoding="utf-8")
+
+          game = root / "android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
+          gs = game.read_text(encoding="utf-8")
+          dispatch_anchor = '        NativeBridge.nativeSetOption("PES17_FSR_SHARPNESS", String.format(Locale.US, "%.1f", prefs.fsrSharpness))'
+          dispatch = '''        NativeBridge.nativeSetOption("PES17_FSR_SHARPNESS", String.format(Locale.US, "%.1f", prefs.fsrSharpness))
+                  val koxShader = getSharedPreferences("kox_live_shader", MODE_PRIVATE)
+                  NativeBridge.nativeSetOption("PES17_KOX_SHADER", if (koxShader.getBoolean("enabled", false)) "1" else "")
+                  NativeBridge.nativeSetOption("PES17_KOX_SHARPEN", (koxShader.getInt("sharpen", 25) / 100.0).toString())
+                  NativeBridge.nativeSetOption("PES17_KOX_CLARITY", (koxShader.getInt("clarity", 15) / 100.0).toString())
+                  NativeBridge.nativeSetOption("PES17_KOX_HUE", ((koxShader.getInt("hue", 180) - 180) / 180.0).toString())
+                  NativeBridge.nativeSetOption("PES17_KOX_SATURATION", (koxShader.getInt("saturation", 100) / 100.0).toString())
+                  NativeBridge.nativeSetOption("PES17_KOX_LUMINANCE", (koxShader.getInt("luminance", 100) / 100.0).toString())'''
+          if "PES17_KOX_SHADER" not in gs:
+              if gs.count(dispatch_anchor) != 1: raise SystemExit("SHADER option dispatch anchor mismatch")
+              gs = gs.replace(dispatch_anchor, dispatch, 1)
+          game.write_text(gs, encoding="utf-8")
+          print("KOX SHADER tab, persisted UI controls, presets and native option dispatch added.")
+          PY
+
       - name: Apply KOX navy-gold launcher UI
         run: |
           python3 ui/apply_navy_gold_ui.py upstream
