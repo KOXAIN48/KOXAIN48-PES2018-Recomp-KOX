@@ -162,6 +162,108 @@ jobs:
           print("KOX FPS HUD label replaces Performance HUD; existing HUD settings action is preserved.")
           print("KOX HUD dialog uses translucent navy/gold styling.")
           PY
+      - name: Replace level-based HUD with Winlator-style metric checklist
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+          s = p.read_text(encoding="utf-8")
+
+          old_render = '''                // As much as the player asked for (Prefs.hudLevel), kept to two short
+                // lines so it stays clear of the shoulder buttons beneath it.
+                val level = prefs.hudLevel
+                val expand = if (prefs.developerTools) "  [▼]" else ""
+                statsText.text = when (level) {
+                    Prefs.HUD_MINIMAL -> String.format(Locale.US, "%d FPS%s", fps, expand)
+                    Prefs.HUD_NORMAL -> String.format(Locale.US, "%d FPS%s%s%s", fps, ftPart, tempPart, expand)
+                    else -> String.format(
+                        Locale.US, "%d FPS%s%s%s\\nCPU %s%s · Tex %dMB%s",
+                        fps, ftPart, tempPart, expand, cpuStr, ramPart, texMb, warmupPart,
+                    )
+                }
+          '''
+          new_render = '''                // Winlator-style HUD: each metric is independently selected by the player.
+                val hudPrefs = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
+                fun metric(key: String, default: Boolean = false) = hudPrefs.getBoolean(key, default)
+                val rendererParts = cachedRendererInfo.split("|")
+                val gpuName = rendererParts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: "GPU N/A"
+                val rendererName = rendererParts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "Vulkan"
+                val battTempText = if (battTemp > 0f) String.format(Locale.US, "%.1f°C", battTemp) else "N/A"
+                val chargeText = if (isCharging) "Charging" else if (battPct >= 0) "$battPct%" else "N/A"
+                val renderSize = if (resW > 0 && resH > 0) "${resW}×${resH}" else "N/A"
+                statsText.text = buildString {
+                    val parts = mutableListOf<String>()
+                    if (metric("fps", true)) parts.add(String.format(Locale.US, "%d FPS", fps))
+                    if (metric("frame_time", true) && frameTimeMs > 0f) parts.add(String.format(Locale.US, "%.1fms", frameTimeMs))
+                    if (metric("gpu_name")) parts.add(gpuName)
+                    if (metric("renderer")) parts.add(rendererName)
+                    if (metric("cpu_usage", true)) parts.add("CPU $cpuStr")
+                    if (metric("cpu_temp", true) && temp > 0f) parts.add(String.format(Locale.US, "SoC %.0f°C", temp))
+                    if (metric("ram")) parts.add(if (appMb > 0) "RAM ${appMb}MB" else "RAM N/A")
+                    if (metric("texture_memory")) parts.add("Tex ${texMb}MB")
+                    if (metric("battery_temp")) parts.add("BAT $battTempText")
+                    if (metric("charge_state")) parts.add(chargeText)
+                    if (metric("render_resolution")) parts.add(renderSize)
+                    if (metric("shader_prewarm") && warmupQueued > 0 && warmupCompleted < warmupQueued) {
+                        val pct = (warmupCompleted * 100) / warmupQueued
+                        parts.add("Shaders $pct%")
+                    }
+                    append(parts.joinToString("  ·  "))
+                    if (prefs.developerTools) append("  [▼]")
+                }
+          '''
+          if s.count(old_render) != 1:
+              raise SystemExit(f"HUD render block guard failed: expected 1, found {s.count(old_render)}")
+          s = s.replace(old_render, new_render)
+
+          start = s.index('    /** Off / Minimal / Normal / Complete, as in Settings > Performance. */')
+          end = s.index('\n    private fun confirmQuit()', start)
+          old_dialog = s[start:end]
+          new_dialog = '''    /** Winlator-style per-metric FPS HUD checklist. */
+    private fun pickHudLevel() {
+        val keys = arrayOf(
+            "fps", "frame_time", "gpu_name", "renderer", "cpu_usage", "cpu_temp",
+            "ram", "texture_memory", "battery_temp", "charge_state",
+            "render_resolution", "shader_prewarm",
+        )
+        val labels = arrayOf(
+            "FPS", "Frame Time", "GPU Name", "Renderer", "CPU Usage", "CPU Temperature",
+            "RAM", "Texture Memory", "Battery Temperature", "Charge State",
+            "Render Resolution", "Shader Prewarm",
+        )
+        val hudPrefs = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
+        val showLabel = "Show FPS HUD"
+        val items = arrayOf(showLabel, *labels)
+        val checked = BooleanArray(items.size)
+        checked[0] = prefs.showStats
+        keys.forEachIndexed { index, key ->
+            val defaultOn = key == "fps" || key == "frame_time" || key == "cpu_usage" || key == "cpu_temp"
+            checked[index + 1] = hudPrefs.getBoolean(key, defaultOn)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.hud_menu)
+            .setMultiChoiceItems(items, checked) { _, which, isChecked ->
+                if (which == 0) {
+                    prefs.showStats = isChecked
+                    hudContainer.visibility = if (isChecked) View.VISIBLE else View.GONE
+                } else {
+                    hudPrefs.edit().putBoolean(keys[which - 1], isChecked).apply()
+                }
+            }
+            .setPositiveButton(android.R.string.ok, null)
+            .setOnDismissListener { goFullscreen() }
+            .show()
+    }
+          '''
+          if 'prefs.hudLevel' not in old_dialog or 'setSingleChoiceItems' not in old_dialog:
+              raise SystemExit("HUD dialog source guard failed; expected original level selector")
+          s = s[:start] + new_dialog + s[end:]
+          p.write_text(s, encoding="utf-8")
+          print("FPS HUD now uses independent metric checkboxes; Minimal/Normal/Complete selector removed from the in-game HUD menu.")
+          PY
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
