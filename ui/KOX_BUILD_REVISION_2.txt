@@ -1,0 +1,1 @@
+Trigger full build after correcting both dialog style patch matchers.
