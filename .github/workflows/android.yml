@@ -24,6 +24,39 @@ jobs:
           path: upstream
           persist-credentials: false
 
+      - name: Preflight embedded Python patch scripts
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import ast
+          import re
+          import textwrap
+          from pathlib import Path
+
+          source = Path(".github/workflows/android.yml").read_text(encoding="utf-8")
+          pattern = re.compile(r"(?ms)^          python3 - <<'PY'\\n(.*?)^          PY\\s*$")
+          blocks = pattern.findall(source)
+          if not blocks:
+              raise SystemExit("No embedded Python patch blocks found")
+          for index, raw in enumerate(blocks, 1):
+              code = textwrap.dedent(raw)
+              try:
+                  tree = ast.parse(code, filename=f"workflow-python-{index}")
+                  compile(tree, f"workflow-python-{index}", "exec")
+              except SyntaxError as error:
+                  raise SystemExit(f"Embedded Python block {index} syntax error: {error}") from error
+              loaded_re = any(isinstance(node, ast.Name) and node.id == "re" and isinstance(node.ctx, ast.Load)
+                              for node in ast.walk(tree))
+              imported_re = any(
+                  (isinstance(node, ast.Import) and any(alias.name == "re" or alias.asname == "re" for alias in node.names))
+                  or (isinstance(node, ast.ImportFrom) and node.module == "re")
+                  for node in ast.walk(tree)
+              )
+              if loaded_re and not imported_re:
+                  raise SystemExit(f"Embedded Python block {index} uses re without importing it")
+          print(f"Embedded Python preflight passed: {len(blocks)} scripts compiled.")
+          PY
+
       - name: Port tested v1.0.3 aspect-preserving widescreen renderer
         working-directory: upstream
         shell: bash
