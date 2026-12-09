@@ -45,11 +45,12 @@
 
         <ImageView
             android:id="@+id/kox_brand_logo"
-            android:layout_width="228dp"
-            android:layout_height="228dp"
-            android:layout_gravity="center_horizontal"
-            android:adjustViewBounds="false"
-            android:scaleType="fitCenter"
+            android:layout_width="156dp"
+            android:layout_height="104dp"
+            android:layout_gravity="start"
+            android:layout_marginStart="8dp"
+            android:adjustViewBounds="true"
+            android:scaleType="fitStart"
             android:src="@drawable/kox_logo"
             android:alpha="1.0"
             android:visibility="visible"
