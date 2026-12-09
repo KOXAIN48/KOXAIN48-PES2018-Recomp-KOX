@@ -817,6 +817,11 @@ jobs:
           # Keep the Quick Graphics preset and match-quality slider consistent with custom resolution.
           quick = root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt"
           qs = quick.read_text()
+          old_preset_scale = "v.scene = p.sceneScalePercent; v.scale = 1; v.msaa = p.multisampling;"
+          new_preset_scale = "v.scene = p.sceneScalePercent; v.scale = i + 1; v.msaa = p.multisampling;"
+          if qs.count(old_preset_scale) != 1:
+              raise SystemExit("Quick Graphics preset multiplier patch guard failed")
+          qs = qs.replace(old_preset_scale, new_preset_scale)
           qs, n_enabled = re.subn(r'scene\.isEnabled = v\.scale == 1', 'scene.isEnabled = true', qs)
           if n_enabled != 2:
               raise SystemExit(f"Quick Graphics scene control enablement mismatch: {n_enabled}")
