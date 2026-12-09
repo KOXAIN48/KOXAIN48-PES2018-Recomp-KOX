@@ -1230,6 +1230,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           root = Path(".")
           layout = root / "android/app/src/main/res/layout/activity_settings.xml"
@@ -1292,6 +1293,17 @@ jobs:
               if xml.count(page_anchor) != 1:
                   raise SystemExit("SHADER page insertion anchor mismatch")
               xml = xml.replace(page_anchor, shader_page + page_anchor)
+          # Five equal-width tabs; compact single-line labels prevent collisions on landscape phones.
+          for tab_id in ("tab_graphics", "tab_controls", "tab_advanced", "tab_files", "tab_shader"):
+              pattern = rf'(<Button\\s+android:id="@\\+id/{tab_id}"\\s+style="@style/TabEntry")'
+              xml, count = re.subn(
+                  pattern,
+                  r'\\1 android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="10sp" android:maxLines="1" android:singleLine="true" android:ellipsize="end"',
+                  xml,
+                  count=1,
+              )
+              if count != 1:
+                  raise SystemExit(f"SHADER tab sizing anchor mismatch: {tab_id}")
           layout.write_text(xml, encoding="utf-8")
 
           strings = root / "android/app/src/main/res/values/strings.xml"
