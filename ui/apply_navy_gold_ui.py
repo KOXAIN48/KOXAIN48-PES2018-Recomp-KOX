@@ -223,14 +223,12 @@ pause_method = """    override fun onPause() {
                         val videoWidth = it.videoWidth.toFloat()
                         val videoHeight = it.videoHeight.toFloat()
                         if (videoWidth > 0f && videoHeight > 0f && width > 0 && height > 0) {
-                            val scale = maxOf(width / videoWidth, height / videoHeight)
-                            val scaledWidth = videoWidth * scale
-                            val scaledHeight = videoHeight * scale
-                            val dx = (width - scaledWidth) / 2f
-                            val dy = (height - scaledHeight) / 2f
+                            // Fill the display without center-cropping the source frame.
+                            // Independent axes preserve the full stadium view on 20:9 screens.
+                            val scaleX = width / videoWidth
+                            val scaleY = height / videoHeight
                             val transform = Matrix()
-                            transform.setScale(scale, scale)
-                            transform.postTranslate(dx, dy)
+                            transform.setScale(scaleX, scaleY)
                             videoView.setTransform(transform)
                         }
                         if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) it.start()
@@ -452,10 +450,9 @@ object KoxSubpageVideo {
                         val vw = it.videoWidth.toFloat()
                         val vh = it.videoHeight.toFloat()
                         if (vw > 0f && vh > 0f && width > 0 && height > 0) {
-                            val scale = maxOf(width / vw, height / vh)
+                            // Keep the full video frame visible; stretch slightly to fill wide screens.
                             video.setTransform(Matrix().apply {
-                                setScale(scale, scale)
-                                postTranslate((width - vw * scale) / 2f, (height - vh * scale) / 2f)
+                                setScale(width / vw, height / vh)
                             })
                         }
                         if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) it.start()
