@@ -20,7 +20,7 @@ if not manifest.is_file():
 
 copies = {
     source / "activity_main.xml": res / "layout" / "activity_main.xml",
-    source / "kox_logo.webp": res / "drawable-nodpi" / "kox_logo.webp",
+    source / "kox_logo.png": res / "drawable-nodpi" / "kox_logo.png",
     source / "kox_background.mp4": res / "raw" / "kox_background.mp4",
     source / "activity_driver.xml": res / "layout" / "activity_driver.xml",
     source / "view_back_bar.xml": res / "layout" / "view_back_bar.xml",
