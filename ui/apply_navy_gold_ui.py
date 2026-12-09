@@ -434,6 +434,7 @@ object KoxSubpageVideo {
             try { surface?.release() } catch (_: Throwable) {}
             surface = null
         }
+        val lifecycleOwner = activity as? LifecycleOwner ?: return
         video.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
                 try {
@@ -467,7 +468,6 @@ object KoxSubpageVideo {
             override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { release(); return true }
             override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
         }
-        val lifecycleOwner = activity as? LifecycleOwner ?: return
         lifecycleOwner.lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onPause(owner: LifecycleOwner) {
                 try { if (player?.isPlaying == true) player?.pause() } catch (_: Throwable) {}
