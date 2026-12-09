@@ -373,9 +373,10 @@ jobs:
                     if (prefs.developerTools) append("  [▼]")
                 }
           '''
-          if s.count(old_render) != 1:
-              raise SystemExit(f"HUD render block guard failed: expected 1, found {s.count(old_render)}")
-          s = s.replace(old_render, new_render)
+          render_pattern = r'(?ms)^                // As much as the player asked for \\(Prefs\\.hudLevel\\).*?^                \\}\\n'
+          s, render_count = re.subn(render_pattern, lambda _: new_render.rstrip() + "\\n", s, count=1)
+          if render_count != 1:
+              raise SystemExit(f"HUD render block regex guard failed: expected 1, found {render_count}")
 
           start = s.index('    /** Off / Minimal / Normal / Complete, as in Settings > Performance. */')
           end = s.index('\n    private fun confirmQuit()', start)
