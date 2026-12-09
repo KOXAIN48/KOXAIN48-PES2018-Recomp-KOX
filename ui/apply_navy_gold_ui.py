@@ -322,7 +322,7 @@ native_required_ids = {
     "activity_settings.xml": (
         "tab_graphics", "tab_controls", "tab_advanced", "tab_files",
         "page_graphics", "page_performance", "page_controls",
-        "page_advanced", "page_files", "fps_limit", "hud_level",
+        "page_advanced", "page_files", "page_shader", "tab_shader", "fps_limit", "hud_enabled",
         "widescreen", "msaa", "fsr", "grant_storage", "install_game",
         "change_folder", "forget", "backup_saves", "restore_saves",
         "clear_shaders", "clear_logs", "manage_captures", "export_diagnostics",
