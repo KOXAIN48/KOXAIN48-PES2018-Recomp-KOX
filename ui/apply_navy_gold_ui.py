@@ -624,10 +624,10 @@ panel_text = panel_text.replace('import android.widget.Toast\n', '')
 panel_text = panel_text.replace('import org.json.JSONObject\n', '')
 panel_text = panel_text.replace('import java.io.File\n', '')
 # Drop the old folder picker, URI display, file listing, and SAF result handler.
-panel_text = re.sub(r'(?s)\s*panel\.addView\(label\("SHADER FOLDER"\)\).*?\\n\s*val dialog = AlertDialog\.Builder\(activity\)', '\n                  val dialog = AlertDialog.Builder(activity)', panel_text, count=1)
-panel_text = re.sub(r'(?s)\\n\s*fun handleFolderResult\(activity: Activity, resultCode: Int, data: Intent\?\) \{.*?\\n\s*\}\\n\s*\}', '\n}', panel_text, count=1)
+panel_text = re.sub(r'(?s)\s*panel\.addView\(label\("SHADER FOLDER"\)\).*?\n\s*val dialog = AlertDialog\.Builder\(activity\)', '\n                  val dialog = AlertDialog.Builder(activity)', panel_text, count=1)
+panel_text = re.sub(r'(?s)\n\s*fun handleFolderResult\(activity: Activity, resultCode: Int, data: Intent\?\) \{.*?\n\s*\}\n\s*\}', '\n}', panel_text, count=1)
 # Replace old panel content with a compact preset + custom control UI.
-panel_text = re.sub(r'(?s)object KoxShaderPanel \{.*\\n\}', r'''object KoxShaderPanel {
+panel_text = re.sub(r'(?s)object KoxShaderPanel \{.*\n\}', r'''object KoxShaderPanel {
     private const val PREFS = "kox_live_shader"
     private data class Values(val sharpen:Int,val clarity:Int,val contrast:Int,val saturation:Int,val hdr:Int,val vibrance:Int,val exposure:Int)
     private val presets = linkedMapOf(
