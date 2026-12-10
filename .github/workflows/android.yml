@@ -863,13 +863,7 @@ jobs:
           # At 120 Hz, follow the real present clock so the guest can request 120.
           presenter = root / "runtime/gpu/vulkan/presenter.cpp"
           ps = presenter.read_text()
-          old_display_comment = """    // display at another rate cannot show 60 frames a second evenly anyway,
-              // and the title keeps its own 60."""
-          new_display_comment = """    // At 120 Hz the guest can follow the display when its FPS limit is raised;
-              // other non-60 rates keep the title's own 60 Hz blank."""
-          if ps.count(old_display_comment) != 1:
-              raise SystemExit("Android display pacing comment anchor mismatch")
-          ps = ps.replace(old_display_comment, new_display_comment)
+          # Do not depend on upstream comment wording; patch the actual pacing condition below.
           old_rate_gate = "        if (hz >= 59.0 && hz <= 61.0)"
           new_rate_gate = "        if ((hz >= 59.0 && hz <= 61.0) || (hz >= 119.0 && hz <= 121.0))"
           if ps.count(old_rate_gate) != 1:
