@@ -73,9 +73,9 @@ jobs:
             "$RUNNER_TEMP/kox-shaders/ppsspp_shaders.zip" \
             "$RUNNER_TEMP/kox-shaders/KOX_PPSSPP_PRESETS.zip"
           python3 - <<'PY'
-          import zipfile
+          import os, zipfile
           from pathlib import Path
-          package = Path("$RUNNER_TEMP/kox-shaders/KOX_PPSSPP_PRESETS.zip")
+          package = Path(os.environ["RUNNER_TEMP"]) / "kox-shaders/KOX_PPSSPP_PRESETS.zip"
           with zipfile.ZipFile(package) as archive:
               report = archive.read("CONVERSION_REPORT.txt").decode("utf-8")
           print(report)
