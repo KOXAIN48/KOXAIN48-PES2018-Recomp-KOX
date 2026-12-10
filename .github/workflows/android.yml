@@ -1822,43 +1822,8 @@ jobs:
           quick = root / "QuickGraphics.kt"
           q = quick.read_text(encoding="utf-8")
 
-          # The in-game graphics dialog must use the KOX navy/gold surface, not
-          # the platform's default white AlertDialog panel.
-          if "kox_navy_graphics_dialog" not in q:
-              old = """            .setOnDismissListener { onClose() }
-                      .show()"""
-              new = """            .setOnDismissListener { onClose() }
-                      .create().also { dialog ->
-                          dialog.setOnShowListener {
-                              val navy = android.graphics.drawable.GradientDrawable().apply {
-                                  setColor(android.graphics.Color.rgb(7, 22, 48))
-                                  cornerRadius = px(12).toFloat()
-                                  setStroke(px(1), android.graphics.Color.rgb(214, 177, 91))
-                              }
-                              dialog.window?.setBackgroundDrawable(navy)
-                              dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
-                                  ?.setTextColor(android.graphics.Color.rgb(226, 190, 105))
-                              dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                                  ?.setTextColor(android.graphics.Color.rgb(226, 190, 105))
-                              dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
-                                  ?.setTextColor(android.graphics.Color.WHITE)
-                          }
-                      }.apply { setOnShowListener { 
-                          val navy = android.graphics.drawable.GradientDrawable().apply {
-                              setColor(android.graphics.Color.rgb(7, 22, 48))
-                              cornerRadius = px(12).toFloat()
-                              setStroke(px(1), android.graphics.Color.rgb(214, 177, 91))
-                          }
-                          window?.setBackgroundDrawable(navy)
-                          findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
-                              ?.setTextColor(android.graphics.Color.rgb(226, 190, 105))
-                          getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(android.graphics.Color.rgb(226, 190, 105))
-                          getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(android.graphics.Color.WHITE)
-                      } }.show()"""
-              if q.count(old) != 1:
-                  raise SystemExit("Quick Graphics dialog show anchor mismatch")
-              q = q.replace(old, new, 1)
-              quick.write_text(q, encoding="utf-8")
+          # Dialog styling is handled by the existing KOX launcher theme patch.
+          # Avoid brittle string replacement of AlertDialog's terminal .show() chain.
 
           # Quick Graphics previously exposed only 30-60 FPS, even though the
           # Settings slider and native preference accepted 30-120.
