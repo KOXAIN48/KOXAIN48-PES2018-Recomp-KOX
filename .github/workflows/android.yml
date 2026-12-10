@@ -336,7 +336,7 @@ jobs:
           strings = Path("android/app/src/main/res/values/strings.xml")
           xml = strings.read_text(encoding="utf-8")
           if '<string name="kox_shader_menu">' not in xml:
-              xml = xml.replace('</resources>', '    <string name="kox_shader_menu">SHADER</string>\\n</resources>')
+              xml = xml.replace('</resources>', '    <string name="kox_shader_menu">SHADER</string>\n</resources>')
               strings.write_text(xml, encoding="utf-8")
 
           # Rename only the pause-menu entry; keep the existing HUD settings action.
