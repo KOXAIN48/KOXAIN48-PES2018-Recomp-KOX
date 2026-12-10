@@ -863,7 +863,7 @@ jobs:
           # At 120 Hz, follow the real present clock so the guest can request 120.
           presenter = root / "runtime/gpu/vulkan/presenter.cpp"
           ps = presenter.read_text()
-          old_display_comment = """    // A display at another rate cannot show 60 frames a second evenly anyway,
+          old_display_comment = """    // display at another rate cannot show 60 frames a second evenly anyway,
               // and the title keeps its own 60."""
           new_display_comment = """    // At 120 Hz the guest can follow the display when its FPS limit is raised;
               // other non-60 rates keep the title's own 60 Hz blank."""
