@@ -1199,6 +1199,149 @@ jobs:
           if not all(checks.values()):
               raise SystemExit("KOX patch verification failed")
           PY
+      - name: Restore KOX internal render resolutions and custom dimensions
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path(".")
+          base = root / "android/app/src/main/java/com/pes2017/recomp"
+          prefs = base / "Prefs.kt"
+          ps = prefs.read_text(encoding="utf-8")
+          anchor = '''    var renderScale: Int
+                  get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(1, 3)
+                  set(value) = store.edit().putInt(KEY_RENDER_SCALE, value.coerceIn(1, 3)).apply()
+          '''
+          extra = anchor + '''
+              var customRenderWidth: Int
+                  get() = store.getInt(KEY_CUSTOM_RENDER_WIDTH, 1356).coerceIn(320, 4096)
+                  set(value) = store.edit().putInt(KEY_CUSTOM_RENDER_WIDTH, value.coerceIn(320, 4096)).apply()
+
+              var customRenderHeight: Int
+                  get() = store.getInt(KEY_CUSTOM_RENDER_HEIGHT, 610).coerceIn(240, 4096)
+                  set(value) = store.edit().putInt(KEY_CUSTOM_RENDER_HEIGHT, value.coerceIn(240, 4096)).apply()
+          '''
+          if "var customRenderWidth: Int" not in ps:
+              if ps.count(anchor) != 1: raise SystemExit("render preference insertion anchor mismatch")
+              ps = ps.replace(anchor, extra)
+          key_anchor = '        private const val KEY_RENDER_SCALE = "renderScale"'
+          keys = key_anchor + '''
+                  private const val KEY_CUSTOM_RENDER_WIDTH = "customRenderWidth"
+                  private const val KEY_CUSTOM_RENDER_HEIGHT = "customRenderHeight"'''
+          if "KEY_CUSTOM_RENDER_WIDTH" not in ps:
+              if ps.count(key_anchor) != 1: raise SystemExit("render preference key anchor mismatch")
+              ps = ps.replace(key_anchor, keys)
+          prefs.write_text(ps, encoding="utf-8")
+
+          settings = base / "SettingsActivity.kt"
+          ss = settings.read_text(encoding="utf-8")
+          old = '''        bar(R.id.render_scale, R.id.render_scale_label, 2, prefs.renderScale - 1,
+                      { getString(R.string.render_scale, it + 1) }) { prefs.renderScale = it + 1 }'''
+          new = '''        bar(R.id.render_scale, R.id.render_scale_label, 2, prefs.renderScale - 1,
+                      { getString(R.string.render_scale, it + 1) }) { prefs.renderScale = it + 1 }
+                  findViewById<TextView>(R.id.render_scale_label).apply {
+                      text = when (prefs.renderScale) {
+                          1 -> "Internal Render: 1356 × 610"
+                          2 -> "Internal Render: 1600 × 720"
+                          else -> "Internal Render: 1920 × 1080"
+                      } + "  ·  CUSTOM"
+                      setOnClickListener {
+                          val widthInput = android.widget.EditText(this@SettingsActivity).apply {
+                              inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                              hint = "Width (320–4096)"
+                              setText(prefs.customRenderWidth.toString())
+                          }
+                          val heightInput = android.widget.EditText(this@SettingsActivity).apply {
+                              inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                              hint = "Height (240–4096)"
+                              setText(prefs.customRenderHeight.toString())
+                          }
+                          val fields = android.widget.LinearLayout(this@SettingsActivity).apply {
+                              orientation = android.widget.LinearLayout.VERTICAL
+                              setPadding(32, 8, 32, 0)
+                              addView(widthInput)
+                              addView(heightInput)
+                          }
+                          android.app.AlertDialog.Builder(this@SettingsActivity)
+                              .setTitle("Custom Internal Render")
+                              .setView(fields)
+                              .setNegativeButton(android.R.string.cancel, null)
+                              .setPositiveButton("APPLY") { _, _ ->
+                                  val w = widthInput.text.toString().toIntOrNull()
+                                  val h = heightInput.text.toString().toIntOrNull()
+                                  if (w == null || h == null || w !in 320..4096 || h !in 240..4096) {
+                                      android.widget.Toast.makeText(this@SettingsActivity, "Width 320–4096, height 240–4096", android.widget.Toast.LENGTH_LONG).show()
+                                  } else {
+                                      prefs.customRenderWidth = w
+                                      prefs.customRenderHeight = h
+                                      prefs.renderScale = 0
+                                      text = "Internal Render: ${w} × ${h} (CUSTOM)"
+                                  }
+                              }.show()
+                      }
+                  }'''
+          if "Custom Internal Render" not in ss:
+              if ss.count(old) != 1: raise SystemExit("render settings control anchor mismatch")
+              ss = ss.replace(old, new)
+          settings.write_text(ss, encoding="utf-8")
+
+          game = base / "GameActivity.kt"
+          gs = game.read_text(encoding="utf-8")
+          old_dispatch = '''        if (prefs.renderScale in 1..3) {
+                      NativeBridge.nativeSetOption("PES17_SCALE", prefs.renderScale.toString())
+                  }'''
+          new_dispatch = '''        val renderPreset = when (prefs.renderScale) {
+                      1 -> 1356 to 610
+                      2 -> 1600 to 720
+                      3 -> 1920 to 1080
+                      else -> prefs.customRenderWidth to prefs.customRenderHeight
+                  }
+                  NativeBridge.nativeSetOption("PES17_RENDER_WIDTH", renderPreset.first.toString())
+                  NativeBridge.nativeSetOption("PES17_RENDER_HEIGHT", renderPreset.second.toString())
+                  NativeBridge.nativeSetOption("PES17_SCALE", "1")'''
+          if "PES17_RENDER_WIDTH" not in gs:
+              if gs.count(old_dispatch) != 1: raise SystemExit("native render dispatch anchor mismatch")
+              gs = gs.replace(old_dispatch, new_dispatch)
+          game.write_text(gs, encoding="utf-8")
+
+          renderer = root / "runtime/gpu/vulkan/renderer.cpp"
+          rs = renderer.read_text(encoding="utf-8")
+          old_init = '''    g.presentWidth = 1280;
+              g.presentHeight = 720;'''
+          new_init = '''    g.presentWidth = 1356;
+              g.presentHeight = 610;'''
+          if rs.count(old_init) != 1: raise SystemExit("renderer default dimensions anchor mismatch")
+          rs = rs.replace(old_init, new_init)
+          old_scale = '''        const uint32_t asked = uint32_t(std::clamp<uint64_t>(env::Number("PES17_SCALE", 1), 1, 3));
+                      g.scale = asked;
+                      while (g.scale > 1 && 4096 * g.scale > properties.limits.maxImageDimension2D) g.scale--;
+                      g.presentWidth *= g.scale;
+                      g.presentHeight *= g.scale;'''
+          new_scale = '''        const uint32_t maxDimension = properties.limits.maxImageDimension2D;
+                      const uint32_t askedWidth = uint32_t(std::clamp<uint64_t>(env::Number("PES17_RENDER_WIDTH", 1356), 320, 4096));
+                      const uint32_t askedHeight = uint32_t(std::clamp<uint64_t>(env::Number("PES17_RENDER_HEIGHT", 610), 240, 4096));
+                      const double fit = std::min({ 1.0, double(maxDimension) / askedWidth, double(maxDimension) / askedHeight });
+                      g.presentWidth = std::max(320u, uint32_t(askedWidth * fit));
+                      g.presentHeight = std::max(240u, uint32_t(askedHeight * fit));
+                      g.scale = 1;
+                      LOGI("renderer: internal render target %ux%u", g.presentWidth, g.presentHeight);'''
+          if rs.count(old_scale) != 1: raise SystemExit("native render target scale block anchor mismatch")
+          rs = rs.replace(old_scale, new_scale)
+          renderer.write_text(rs, encoding="utf-8")
+
+          checks = {
+              "preset dimensions dispatch": all(x in gs for x in ("1356 to 610", "1600 to 720", "1920 to 1080")),
+              "custom width and height persistence": all(x in ps for x in ("customRenderWidth", "customRenderHeight")),
+              "custom dimensions UI": "Custom Internal Render" in ss,
+              "Vulkan consumes explicit dimensions": all(x in rs for x in ('PES17_RENDER_WIDTH', 'PES17_RENDER_HEIGHT', 'g.presentWidth = std::max')),
+              "legacy multiplier disabled for fixed pixel presets": 'nativeSetOption("PES17_SCALE", "1")' in gs,
+          }
+          for name, ok in checks.items(): print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()): raise SystemExit("Internal render resolution verification failed")
+          PY
       - name: Add KOX SHADER Settings tab and persisted controls
         working-directory: upstream
         shell: bash
