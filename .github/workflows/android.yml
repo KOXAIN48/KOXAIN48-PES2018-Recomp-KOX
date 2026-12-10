@@ -1170,12 +1170,20 @@ jobs:
           qs = qs.replace(old_end, new_end)
           quick.write_text(qs)
 
-          # Keep the upstream native 1x/2x/3x render multiplier control.
-          # The renderer accepts PES17_SCALE as an integer multiplier, not arbitrary pixel dimensions.
+          # Allow 0 as custom-dimensions mode; 1-3 remain native multipliers.
           prefs = root / "android/app/src/main/java/com/pes2017/recomp/Prefs.kt"
           ps = prefs.read_text()
-          if "get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(1, 3)" not in ps:
-              raise SystemExit("Native render multiplier preference is missing")
+          old_render_pref = """    var renderScale: Int
+                  get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(1, 3)
+                  set(value) = store.edit().putInt(KEY_RENDER_SCALE, value.coerceIn(1, 3)).apply()"""
+          new_render_pref = """    var renderScale: Int
+                  get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(0, 3)
+                  set(value) = store.edit().putInt(KEY_RENDER_SCALE, value.coerceIn(0, 3)).apply()"""
+          if ps.count(old_render_pref) == 1:
+              ps = ps.replace(old_render_pref, new_render_pref)
+              prefs.write_text(ps)
+          elif ps.count(new_render_pref) != 1:
+              raise SystemExit("Native render multiplier/custom preference patch guard failed")
           settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
           ss = settings.read_text()
           if "bar(R.id.render_scale, R.id.render_scale_label, 2, prefs.renderScale - 1" not in ss:
