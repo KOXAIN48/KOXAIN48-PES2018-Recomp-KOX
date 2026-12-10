@@ -409,6 +409,8 @@ jobs:
                 val hudAppearance = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
                 statsText.textSize = hudAppearance.getInt("text_size", 13).toFloat()
                 statsText.setTypeface(null, if (hudAppearance.getBoolean("bold", true)) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                val hudPalette = intArrayOf(0xFF00FF66.toInt(),0xFF00D9FF.toInt(),0xFFB56BFF.toInt(),0xFFFFD54F.toInt(),0xFFFF7043.toInt(),Color.WHITE,0xFFFF5252.toInt(),0xFF69F0AE.toInt(),0xFF40C4FF.toInt(),0xFFE040FB.toInt(),0xFFFFAB40.toInt(),0xFFB2FF59.toInt(),0xFF18FFFF.toInt(),0xFFFF80AB.toInt(),0xFFEA80FC.toInt(),0xFFFFF176.toInt(),0xFF90CAF9.toInt(),0xFFB0BEC5.toInt())
+                statsText.setTextColor(hudPalette[hudAppearance.getInt("text_color_index", 0).coerceIn(0, hudPalette.lastIndex)])
                 val hudAlpha = hudAppearance.getInt("bg_alpha", 0).coerceIn(0, 100)
                 statsText.setBackgroundColor(Color.argb((hudAlpha * 2.55f).roundToInt(), 0, 0, 0))
           '''
@@ -524,6 +526,26 @@ jobs:
                           }
                           addSlider("Text size", "text_size", 9, 24, 13)
                           addSlider("Background opacity", "bg_alpha", 0, 100, 0)
+                          val palette = intArrayOf(
+                              0xFF00FF66.toInt(), 0xFF00D9FF.toInt(), 0xFFB56BFF.toInt(),
+                              0xFFFFD54F.toInt(), 0xFFFF7043.toInt(), 0xFFFFFFFF.toInt(),
+                              0xFFFF5252.toInt(), 0xFF69F0AE.toInt(), 0xFF40C4FF.toInt(),
+                              0xFFE040FB.toInt(), 0xFFFFAB40.toInt(), 0xFFB2FF59.toInt(),
+                              0xFF18FFFF.toInt(), 0xFFFF80AB.toInt(), 0xFFEA80FC.toInt(),
+                              0xFFFFF176.toInt(), 0xFF90CAF9.toInt(), 0xFFB0BEC5.toInt(),
+                          )
+                          val colorNames = arrayOf("Green", "Cyan", "Purple", "Gold", "Orange", "White", "Red", "Mint", "Sky", "Magenta", "Amber", "Lime", "Aqua", "Pink", "Violet", "Yellow", "Blue", "Silver")
+                          content.addView(TextView(this@GameActivity).apply { text = "Text color"; setTextColor(Color.WHITE) })
+                          content.addView(android.widget.Spinner(this@GameActivity).apply {
+                              adapter = android.widget.ArrayAdapter(this@GameActivity, android.R.layout.simple_spinner_dropdown_item, colorNames)
+                              setSelection(appearance.getInt("text_color_index", 0).coerceIn(0, palette.lastIndex))
+                              onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                                  override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                                  override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                                      appearance.edit().putInt("text_color_index", position).apply()
+                                  }
+                              }
+                          })
                           val bold = androidx.appcompat.widget.SwitchCompat(this@GameActivity).apply {
                               text = "Bold text"
                               setTextColor(Color.WHITE)
