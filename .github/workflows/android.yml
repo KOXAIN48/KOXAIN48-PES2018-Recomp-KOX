@@ -1691,6 +1691,77 @@ jobs:
           print("FPS HUD can be dragged freely and its position persists across matches.")
           PY
 
+      - name: Apply Winlator-style per-metric KOX HUD colors
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+          s = p.read_text(encoding="utf-8")
+          method_anchor = "    override fun onStatus(text: String) {"
+          method = """    // Color each HUD metric independently, like Winlator. Values remain readable in white.
+              private fun koxColorizeHud(source: CharSequence): CharSequence {
+                  val styled = android.text.SpannableString(source)
+                  val palette = listOf(
+                      Regex("(?i)\\bFPS\\b") to Color.rgb(105, 230, 125),
+                      Regex("(?i)\\bCPU\\b") to Color.rgb(80, 190, 255),
+                      Regex("(?i)\\bRAM\\b") to Color.rgb(105, 220, 170),
+                      Regex("(?i)\\bTex\\b") to Color.rgb(180, 145, 255),
+                      Regex("(?i)Shaders?") to Color.rgb(255, 205, 95),
+                      Regex("(?i)Vulkan|Renderer|GPU") to Color.rgb(195, 155, 255),
+                      Regex("(?i)\\bTemp\\b|\\bBAT\\b|Battery|°C") to Color.rgb(255, 145, 105),
+                      Regex("(?i)\\bPWR\\b|Power") to Color.rgb(255, 190, 90),
+                  )
+                  for ((pattern, color) in palette) {
+                      for (match in pattern.findAll(styled)) {
+                          styled.setSpan(
+                              android.text.style.ForegroundColorSpan(color),
+                              match.range.first, match.range.last + 1,
+                              android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                          )
+                      }
+                  }
+                  return styled
+              }
+
+          """
+          if "private fun koxColorizeHud(" not in s:
+              if s.count(method_anchor) != 1:
+                  raise SystemExit("HUD color helper insertion anchor mismatch")
+              s = s.replace(method_anchor, method + method_anchor, 1)
+
+          # Re-apply spans after every dynamic HUD refresh, without changing metric data or layout.
+          refresh_anchor = "                if (hudIsExpanded) {"
+          if "statsText.text = koxColorizeHud(statsText.text)" not in s:
+              if s.count(refresh_anchor) != 1:
+                  raise SystemExit("HUD refresh color insertion anchor mismatch")
+              s = s.replace(refresh_anchor,
+                            "                statsText.text = koxColorizeHud(statsText.text)\n\n" + refresh_anchor, 1)
+
+          status_old = "                statsText.text = text"
+          status_new = "                statsText.text = koxColorizeHud(text)"
+          if status_old in s:
+              s = s.replace(status_old, status_new, 1)
+          elif status_new not in s:
+              raise SystemExit("HUD status color insertion anchor mismatch")
+
+          checks = {
+              "independent FPS color": "Regex(\"(?i)\\\\bFPS\\\\b\") to Color.rgb(105, 230, 125)" in s,
+              "independent CPU color": "Regex(\"(?i)\\\\bCPU\\\\b\") to Color.rgb(80, 190, 255)" in s,
+              "independent texture color": "Regex(\"(?i)\\\\bTex\\\\b\") to Color.rgb(180, 145, 255)" in s,
+              "dynamic HUD refresh styled": "statsText.text = koxColorizeHud(statsText.text)" in s,
+              "status text styled": status_new in s,
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("Per-metric HUD color verification failed")
+          p.write_text(s, encoding="utf-8")
+          print("Winlator-style independent HUD metric colors installed.")
+          PY
+
       - name: Install dedicated KOX LIVE SHADER pause panel
         working-directory: upstream
         shell: bash
