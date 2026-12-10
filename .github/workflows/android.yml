@@ -1705,14 +1705,14 @@ jobs:
               private fun koxColorizeHud(source: CharSequence): CharSequence {
                   val styled = android.text.SpannableString(source)
                   val palette = listOf(
-                      Regex("(?i)\\bFPS\\b") to Color.rgb(105, 230, 125),
-                      Regex("(?i)\\bCPU\\b") to Color.rgb(80, 190, 255),
-                      Regex("(?i)\\bRAM\\b") to Color.rgb(105, 220, 170),
-                      Regex("(?i)\\bTex\\b") to Color.rgb(180, 145, 255),
+                      Regex("(?i)FPS") to Color.rgb(105, 230, 125),
+                      Regex("(?i)CPU") to Color.rgb(80, 190, 255),
+                      Regex("(?i)RAM") to Color.rgb(105, 220, 170),
+                      Regex("(?i)Tex") to Color.rgb(180, 145, 255),
                       Regex("(?i)Shaders?") to Color.rgb(255, 205, 95),
                       Regex("(?i)Vulkan|Renderer|GPU") to Color.rgb(195, 155, 255),
-                      Regex("(?i)\\bTemp\\b|\\bBAT\\b|Battery|°C") to Color.rgb(255, 145, 105),
-                      Regex("(?i)\\bPWR\\b|Power") to Color.rgb(255, 190, 90),
+                      Regex("(?i)Temp|BAT|Battery|°C") to Color.rgb(255, 145, 105),
+                      Regex("(?i)PWR|Power") to Color.rgb(255, 190, 90),
                   )
                   for ((pattern, color) in palette) {
                       for (match in pattern.findAll(styled)) {
@@ -1748,9 +1748,9 @@ jobs:
               raise SystemExit("HUD status color insertion anchor mismatch")
 
           checks = {
-              "independent FPS color": "Regex(\"(?i)\\\\bFPS\\\\b\") to Color.rgb(105, 230, 125)" in s,
-              "independent CPU color": "Regex(\"(?i)\\\\bCPU\\\\b\") to Color.rgb(80, 190, 255)" in s,
-              "independent texture color": "Regex(\"(?i)\\\\bTex\\\\b\") to Color.rgb(180, 145, 255)" in s,
+              "independent FPS color": "Regex(\"(?i)\\FPS\\\") to Color.rgb(105, 230, 125)" in s,
+              "independent CPU color": "Regex(\"(?i)\\CPU\\\") to Color.rgb(80, 190, 255)" in s,
+              "independent texture color": "Regex(\"(?i)\\Tex\\\") to Color.rgb(180, 145, 255)" in s,
               "dynamic HUD refresh styled": "statsText.text = koxColorizeHud(statsText.text)" in s,
               "status text styled": status_new in s,
           }
