@@ -1047,7 +1047,7 @@ jobs:
           # The renderer accepts PES17_SCALE as an integer multiplier, not arbitrary pixel dimensions.
           prefs = root / "android/app/src/main/java/com/pes2017/recomp/Prefs.kt"
           ps = prefs.read_text()
-          if "get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(1, 3)" not in ps:
+          if "get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(0, 3)" not in ps:
               raise SystemExit("Native render multiplier preference is missing")
           settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
           ss = settings.read_text()
@@ -1158,7 +1158,7 @@ jobs:
           # Verify the feature before compiling.
           renderer = root / "runtime/gpu/vulkan/renderer.cpp"
           checks = {
-              "Native 1x/2x/3x render preference": "get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(1, 3)" in prefs.read_text(),
+              "Native render preset/custom preference": "get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(0, 3)" in prefs.read_text(),
               "Native render multiplier selector": "bar(R.id.render_scale, R.id.render_scale_label, 2, prefs.renderScale - 1" in settings.read_text(),
               "Output resolution remains independent": "prefs.displayResolutionWidth" in game.read_text() and "prefs.displayResolutionHeight" in game.read_text(),
               "Runtime internal render multiplier dispatch": 'prefs.renderScale in 1..3' in game.read_text() and 'nativeSetOption("PES17_SCALE", prefs.renderScale.toString())' in game.read_text(),
@@ -1213,7 +1213,7 @@ jobs:
           ps = prefs.read_text(encoding="utf-8")
           anchor = '''    var renderScale: Int
                   get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(1, 3)
-                  set(value) = store.edit().putInt(KEY_RENDER_SCALE, value.coerceIn(1, 3)).apply()
+                  set(value) = store.edit().putInt(KEY_RENDER_SCALE, value.coerceIn(0, 3)).apply()
           '''
           extra = anchor + '''
               var customRenderWidth: Int
@@ -1330,6 +1330,8 @@ jobs:
                       LOGI("renderer: internal render target %ux%u", g.presentWidth, g.presentHeight);'''
           if rs.count(old_scale) != 1: raise SystemExit("native render target scale block anchor mismatch")
           rs = rs.replace(old_scale, new_scale)
+          rs, stale_count = re.subn(r'\\n\\s*if \\(g\\.scale != asked\\).*?\\n\\s*// PES17_BALL_SCALE', '\\n        // PES17_BALL_SCALE', rs, count=1, flags=re.S)
+          if stale_count != 1: raise SystemExit("stale multiplier log cleanup anchor mismatch")
           renderer.write_text(rs, encoding="utf-8")
 
           checks = {
