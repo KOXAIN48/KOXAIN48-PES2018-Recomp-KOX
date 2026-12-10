@@ -1366,7 +1366,7 @@ jobs:
           keys = key_anchor + '''
                   private const val KEY_CUSTOM_RENDER_WIDTH = "customRenderWidth"
                   private const val KEY_CUSTOM_RENDER_HEIGHT = "customRenderHeight"'''
-          if "KEY_CUSTOM_RENDER_WIDTH" not in ps:
+          if "private const val KEY_CUSTOM_RENDER_WIDTH" not in ps or "private const val KEY_CUSTOM_RENDER_HEIGHT" not in ps:
               if ps.count(key_anchor) != 1: raise SystemExit("render preference key anchor mismatch")
               ps = ps.replace(key_anchor, keys)
           prefs.write_text(ps, encoding="utf-8")
