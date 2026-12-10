@@ -876,6 +876,10 @@ jobs:
           # Fallback for Android Vulkan drivers without VK_KHR_present_wait:
           # use the actual Android display mode period for guest blank pacing.
           # The present-wait path remains preferred because it measures real scanout.
+          forward_anchor = "    void FollowTheDisplay()"
+          if ps.count(forward_anchor) != 1:
+              raise SystemExit("Nanoseconds forward-declaration anchor mismatch")
+          ps = ps.replace(forward_anchor, "    int64_t Nanoseconds();\n\n" + forward_anchor, 1)
           old_no_wait = "        if (!g.presentWait) return;"
           new_no_wait = """        if (!g.presentWait)
           {
