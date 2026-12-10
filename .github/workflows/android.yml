@@ -1748,9 +1748,9 @@ jobs:
               raise SystemExit("HUD status color insertion anchor mismatch")
 
           checks = {
-              "independent FPS color": "Regex(\"(?i)\\FPS\\\") to Color.rgb(105, 230, 125)" in s,
-              "independent CPU color": "Regex(\"(?i)\\CPU\\\") to Color.rgb(80, 190, 255)" in s,
-              "independent texture color": "Regex(\"(?i)\\Tex\\\") to Color.rgb(180, 145, 255)" in s,
+              "FPS color": 'Regex("(?i)FPS") to Color.rgb(105, 230, 125)' in s,
+              "CPU color": 'Regex("(?i)CPU") to Color.rgb(80, 190, 255)' in s,
+              "texture color": 'Regex("(?i)Tex") to Color.rgb(180, 145, 255)' in s,
               "dynamic HUD refresh styled": "statsText.text = koxColorizeHud(statsText.text)" in s,
               "status text styled": status_new in s,
           }
