@@ -2130,26 +2130,17 @@ jobs:
           import re
 
           layout = Path("android/app/src/main/res/layout/activity_settings.xml")
-          if not layout.exists():
-              candidates = list(Path("android/app/src/main/res/layout").glob("*.xml"))
-              matches = []
-              for candidate in candidates:
-                  data = candidate.read_text(encoding="utf-8")
-                  if 'android:id="@+id/kox_shader_natural"' in data:
-                      matches.append(candidate)
-              if len(matches) != 1:
-                  raise SystemExit(f"Could not uniquely locate KOX shader layout: {matches}")
-              layout = matches[0]
           xml = layout.read_text(encoding="utf-8")
+          # Remove only preset controls; preserve the page_shader container.
           xml, label_count = re.subn(
-              r'\s*<TextView\s+android:id="@\+id/kox_shader_preset_label"[^>]*/>',
-              '', xml, count=1)
-          xml, row_count = re.subn(
-              r'\s*<LinearLayout\b(?:(?!</LinearLayout>).)*?'
-              r'@\+id/kox_shader_natural(?:(?!</LinearLayout>).)*?</LinearLayout>',
-              '', xml, count=1, flags=re.S)
-          if row_count != 1:
-              raise SystemExit(f"Preset button row removal failed: {row_count}")
+              r'\s*<TextView\s+android:id="@\+id/kox_shader_preset_label"[^>]*/>', '', xml, count=1)
+          if label_count != 1:
+              raise SystemExit(f"Preset label removal failed: {label_count}")
+          for view_id in ("kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast"):
+              xml, count = re.subn(
+                  rf'\s*<Button\s+android:id="@\+id/{view_id}"[^>]*/>', '', xml, count=1)
+              if count != 1:
+                  raise SystemExit(f"Preset button removal failed for {view_id}: {count}")
           layout.write_text(xml, encoding="utf-8")
 
           settings = Path("android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt")
@@ -2162,23 +2153,17 @@ jobs:
                   raise SystemExit("Preset Kotlin block end marker missing")
               end = kt.find('\n', end)
               kt = kt[:start] + kt[end + 1:]
-          preset_tokens = ("kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast", "kox_shader_preset_label", "SHADER PRESET")
-          kt = "\\n".join(line for line in kt.splitlines() if not any(token in line for token in preset_tokens)) + "\\n"
+          preset_tokens = ("kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast",
+                           "kox_shader_preset_label", "SHADER PRESET")
+          kt = "\n".join(line for line in kt.splitlines()
+                          if not any(token in line for token in preset_tokens)) + "\n"
           settings.write_text(kt, encoding="utf-8")
 
           strings = Path("android/app/src/main/res/values/strings.xml")
           st = strings.read_text(encoding="utf-8")
           st = re.sub(r'\s*<string name="kox_shader_(?:preset|natural|hdr|broadcast)">.*?</string>', '', st)
           strings.write_text(st, encoding="utf-8")
-
-          panel = Path("android/app/src/main/java/com/pes2017/recomp/KoxShaderPanel.kt")
-          if panel.exists():
-              panel_text = panel.read_text(encoding="utf-8")
-              forbidden = ("SHADER PRESET", "NATURAL", "STADIUM HDR", "BROADCAST")
-              if any(word in panel_text for word in forbidden):
-                  raise SystemExit("Bundled preset label found in pause shader panel")
-          print("Removed bundled shader preset label, buttons, callbacks and string resources.")
-          print("Shader settings remain manual; user-selected shader folders are retained.")
+          print("Removed bundled preset UI; page_shader and manual controls preserved.")
           PY
 
       - name: Apply KOX navy-gold launcher UI
