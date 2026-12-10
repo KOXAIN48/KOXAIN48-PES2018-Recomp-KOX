@@ -1811,6 +1811,103 @@ jobs:
           print("Winlator-style independent HUD metric colors installed.")
           PY
 
+      - name: Fix KOX quick graphics theme, 120 FPS control and HUD touch handling
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("android/app/src/main/java/com/pes2017/recomp")
+          quick = root / "QuickGraphics.kt"
+          q = quick.read_text(encoding="utf-8")
+
+          # The in-game graphics dialog must use the KOX navy/gold surface, not
+          # the platform's default white AlertDialog panel.
+          if "kox_navy_graphics_dialog" not in q:
+              old = """            .setOnDismissListener { onClose() }
+                      .show()"""
+              new = """            .setOnDismissListener { onClose() }
+                      .create().also { dialog ->
+                          dialog.setOnShowListener {
+                              val navy = android.graphics.drawable.GradientDrawable().apply {
+                                  setColor(android.graphics.Color.rgb(7, 22, 48))
+                                  cornerRadius = px(12).toFloat()
+                                  setStroke(px(1), android.graphics.Color.rgb(214, 177, 91))
+                              }
+                              dialog.window?.setBackgroundDrawable(navy)
+                              dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
+                                  ?.setTextColor(android.graphics.Color.rgb(226, 190, 105))
+                              dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                                  ?.setTextColor(android.graphics.Color.rgb(226, 190, 105))
+                              dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+                                  ?.setTextColor(android.graphics.Color.WHITE)
+                          }
+                      }.apply { setOnShowListener { 
+                          val navy = android.graphics.drawable.GradientDrawable().apply {
+                              setColor(android.graphics.Color.rgb(7, 22, 48))
+                              cornerRadius = px(12).toFloat()
+                              setStroke(px(1), android.graphics.Color.rgb(214, 177, 91))
+                          }
+                          window?.setBackgroundDrawable(navy)
+                          findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
+                              ?.setTextColor(android.graphics.Color.rgb(226, 190, 105))
+                          getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(android.graphics.Color.rgb(226, 190, 105))
+                          getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(android.graphics.Color.WHITE)
+                      } }.show()"""
+              if q.count(old) != 1:
+                  raise SystemExit("Quick Graphics dialog show anchor mismatch")
+              q = q.replace(old, new, 1)
+              quick.write_text(q, encoding="utf-8")
+
+          # Quick Graphics previously exposed only 30-60 FPS, even though the
+          # Settings slider and native preference accepted 30-120.
+          q = quick.read_text(encoding="utf-8")
+          q = q.replace("val fps = SeekBar(activity).apply { max = 6 }",
+                        "val fps = SeekBar(activity).apply { max = 18 }")
+          q = q.replace("fps.progress = (v.fps - 30) / 5",
+                        "fps.progress = ((v.fps - 30) / 5).coerceIn(0, 18)")
+          q = q.replace("v.fps = 30 + value * 5; fpsText.text",
+                        "v.fps = (30 + value * 5).coerceIn(30, 120); fpsText.text")
+          if "max = 18" not in q or "coerceIn(30, 120)" not in q:
+              raise SystemExit("Quick Graphics 120 FPS slider verification failed")
+          quick.write_text(q, encoding="utf-8")
+
+          # Make the HUD an actual touch target above the controller layer.
+          game = root / "GameActivity.kt"
+          g = game.read_text(encoding="utf-8")
+          anchor = "                  // kox_fps_hud_drag: restore and persist free HUD position."
+          if anchor not in g:
+              raise SystemExit("Draggable HUD block is missing")
+          g = g.replace(anchor, anchor + """
+                  statsText.isClickable = true
+                  statsText.isFocusable = true
+                  statsText.elevation = pad(12).toFloat()
+                  statsText.setPadding(pad(5), pad(4), pad(5), pad(4))
+          """, 1)
+          g = g.replace("                          MotionEvent.ACTION_DOWN -> {",
+                        "                          MotionEvent.ACTION_DOWN -> {\n                              view.parent?.requestDisallowInterceptTouchEvent(true)", 1)
+          g = g.replace("                          MotionEvent.ACTION_UP -> {",
+                        "                          MotionEvent.ACTION_UP -> {\n                              view.parent?.requestDisallowInterceptTouchEvent(false)", 1)
+          g = g.replace("                          MotionEvent.ACTION_CANCEL -> true",
+                        "                          MotionEvent.ACTION_CANCEL -> { view.parent?.requestDisallowInterceptTouchEvent(false); true }", 1)
+
+          # Do not hard-force 30 FPS whenever frame generation is enabled;
+          # the explicit frame-limit preference remains authoritative.
+          old = """        val fpsLimit = when {
+                      prefs.frameGeneration -> "30"
+                      else -> prefs.fpsLimit.toString()
+                  }"""
+          new = """        val fpsLimit = prefs.fpsLimit.coerceIn(30, 120).toString()"""
+          if old in g:
+              g = g.replace(old, new, 1)
+          elif new not in g:
+              raise SystemExit("FPS limit dispatch block mismatch")
+          game.write_text(g, encoding="utf-8")
+
+          print("Quick Graphics theme, 30-120 FPS control and HUD touch target patched.")
+          PY
+
       - name: Install dedicated KOX LIVE SHADER pause panel
         working-directory: upstream
         shell: bash
