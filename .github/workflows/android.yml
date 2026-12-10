@@ -1979,7 +1979,7 @@ jobs:
                   NativeBridge.nativeSetOption("PES17_KOX_SHADER", if (enabled.isChecked) "1" else "")
               }
           }
-''', encoding="utf-8")
+          ''', encoding="utf-8")
           game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
           s = game.read_text(encoding="utf-8")
           old = '''labels.add(getString(R.string.kox_shader_menu) to { _: android.content.DialogInterface ->
