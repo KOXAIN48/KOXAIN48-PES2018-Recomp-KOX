@@ -1548,6 +1548,11 @@ jobs:
                               <TextView style="@style/SettingHint"
                                   android:layout_width="match_parent" android:layout_height="wrap_content"
                                   android:text="@string/kox_shader_hint" />
+                              <TextView android:id="@+id/kox_shader_folder_label" style="@style/SettingHint"
+                                  android:layout_width="match_parent" android:layout_height="wrap_content"
+                                  android:text="Shader folder: not selected" />
+                              <Button android:id="@+id/kox_shader_folder" android:layout_width="match_parent"
+                                  android:layout_height="wrap_content" android:text="SELECT SHADER FOLDER" />
                               <TextView android:id="@+id/kox_shader_preset_label" style="@style/SettingLabel"
                                   android:layout_width="match_parent" android:layout_height="wrap_content"
                                   android:text="@string/kox_shader_preset" />
@@ -1659,6 +1664,15 @@ jobs:
                   }
                   enabled.isChecked = store.getBoolean("enabled", false)
                   enabled.setOnCheckedChangeListener { _, checked -> store.edit().putBoolean("enabled", checked).apply() }
+                  val folderLabel = findViewById<TextView>(R.id.kox_shader_folder_label)
+                  val savedFolder = store.getString("folder_uri", null)
+                  folderLabel.text = "Shader folder: " + (savedFolder ?: "not selected")
+                  findViewById<Button>(R.id.kox_shader_folder).setOnClickListener {
+                      val pick = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                          addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                      }
+                      startActivityForResult(pick, 7418)
+                  }
                   fun preset(name: String, values: IntArray) {
                       store.edit().putString("preset", name).apply()
                       values.forEachIndexed { index, value ->
@@ -1678,6 +1692,22 @@ jobs:
           if "private fun setupKoxShader()" not in source:
               if source.count(method_anchor) != 1: raise SystemExit("SHADER method insertion anchor mismatch")
               source = source.replace(method_anchor, method + method_anchor)
+          if "override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?)" not in source:
+              close = source.rfind("}")
+              if close < 0: raise SystemExit("SettingsActivity class closing anchor missing")
+              handler = """
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode == 7418 && resultCode == RESULT_OK && data?.data != null) {
+                      val uri = data.data!!
+                      val flags = data.flags and (android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                      contentResolver.takePersistableUriPermission(uri, flags)
+                      getSharedPreferences("kox_live_shader", MODE_PRIVATE).edit().putString("folder_uri", uri.toString()).apply()
+                      findViewById<TextView>(R.id.kox_shader_folder_label).text = "Shader folder: " + (uri.lastPathSegment ?: "selected")
+                  }
+              }
+              """
+              source = source[:close] + handler + source[close:]
           settings.write_text(source, encoding="utf-8")
 
           game = root / "android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
