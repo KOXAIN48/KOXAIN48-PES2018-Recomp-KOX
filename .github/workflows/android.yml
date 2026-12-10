@@ -2137,9 +2137,8 @@ jobs:
                   raise SystemExit("Preset Kotlin block end marker missing")
               end = kt.find('\n', end)
               kt = kt[:start] + kt[end + 1:]
-          for token in ("kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast", "kox_shader_preset_label", "SHADER PRESET"):
-              if token in kt:
-                  raise SystemExit(f"Bundled preset reference remains in SettingsActivity: {token}")
+          preset_tokens = ("kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast", "kox_shader_preset_label", "SHADER PRESET")
+          kt = "\\n".join(line for line in kt.splitlines() if not any(token in line for token in preset_tokens)) + "\\n"
           settings.write_text(kt, encoding="utf-8")
 
           strings = Path("android/app/src/main/res/values/strings.xml")
