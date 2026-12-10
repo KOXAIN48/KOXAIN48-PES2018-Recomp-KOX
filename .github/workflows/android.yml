@@ -1458,6 +1458,19 @@ jobs:
           if "PES17_RENDER_WIDTH" not in gs:
               if gs.count(old_dispatch) != 1: raise SystemExit("native render dispatch anchor mismatch")
               gs = gs.replace(old_dispatch, new_dispatch)
+          if "override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?)" not in gs:
+              close = gs.rfind("}")
+              if close < 0:
+                  raise SystemExit("GameActivity class closing brace not found for SAF result handler")
+              handler = """
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode == KoxShaderPanel.FOLDER_REQUEST) {
+                      KoxShaderPanel.handleFolderResult(this, resultCode, data)
+                  }
+              }
+              """
+              gs = gs[:close] + handler + gs[close:]
           game.write_text(gs, encoding="utf-8")
 
           renderer = root / "runtime/gpu/vulkan/renderer.cpp"
@@ -1898,59 +1911,45 @@ jobs:
 
           import android.app.Activity
           import android.app.AlertDialog
+          import android.content.Intent
           import android.graphics.Color
           import android.graphics.drawable.GradientDrawable
+          import android.provider.DocumentsContract
           import android.view.Gravity
-          import android.view.ViewGroup
           import android.widget.Button
           import android.widget.LinearLayout
-          import android.widget.ScrollView
-          import android.widget.SeekBar
           import android.widget.TextView
+          import android.widget.Toast
           import androidx.appcompat.widget.SwitchCompat
           import org.json.JSONObject
           import java.io.File
 
           object KoxShaderPanel {
               private const val PREFS = "kox_live_shader"
+              const val FOLDER_REQUEST = 7418
 
               fun show(activity: Activity) {
                   val store = activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
-                  val folder = File(activity.getExternalFilesDir(null), "PES2018/SHADERS")
-                  if (!folder.exists()) folder.mkdirs()
                   val density = activity.resources.displayMetrics.density
                   fun px(value: Int) = (value * density).toInt()
                   val panel = LinearLayout(activity).apply {
                       orientation = LinearLayout.VERTICAL
-                      setPadding(px(12), px(10), px(12), px(10))
+                      setPadding(px(14), px(12), px(14), px(12))
                       background = GradientDrawable().apply {
-                          setColor(Color.argb(220, 7, 22, 48))
+                          setColor(Color.argb(238, 7, 22, 48))
                           cornerRadius = px(12).toFloat()
                           setStroke(px(1), Color.argb(190, 214, 177, 91))
                       }
                   }
-                  val title = TextView(activity).apply {
-                      text = "KOX LIVE SHADER"
-                      textSize = 17f
-                      setTextColor(Color.rgb(226, 190, 105))
-                      setPadding(0, 0, 0, px(8))
-                  }
-                  panel.addView(title)
-                  val scroll = ScrollView(activity)
-                  val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-                  scroll.addView(content)
-                  panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-                  fun label(value: String) = TextView(activity).apply {
+                  fun label(value: String, size: Float = 14f) = TextView(activity).apply {
                       text = value
-                      textSize = 12f
+                      textSize = size
                       setTextColor(Color.WHITE)
-                      setPadding(0, px(7), 0, px(3))
+                      setPadding(0, px(7), 0, px(5))
                   }
-                  fun apply(key: String, value: Double) {
-                      NativeBridge.nativeSetOption("PES17_KOX_" + key.uppercase(), value.toString())
-                  }
+                  panel.addView(label("KOX LIVE SHADER", 19f))
                   val enabled = SwitchCompat(activity).apply {
-                      text = "SHADER ON / OFF"
+                      text = "ENABLE KOX LIVE SHADER"
                       setTextColor(Color.WHITE)
                       isChecked = store.getBoolean("enabled", false)
                       setOnCheckedChangeListener { _, on ->
@@ -1958,99 +1957,90 @@ jobs:
                           NativeBridge.nativeSetOption("PES17_KOX_SHADER", if (on) "1" else "")
                       }
                   }
-                  content.addView(enabled)
-                  val names = arrayOf("Sharpen", "Clarity", "HSL Hue", "HSL Saturation", "HSL Luminance")
-                  val keys = arrayOf("sharpen", "clarity", "hue", "saturation", "luminance")
-                  val defaults = intArrayOf(25, 15, 180, 100, 100)
-                  val maxima = intArrayOf(100, 100, 360, 200, 200)
-                  val bars = ArrayList<SeekBar>()
-                  fun setValue(i: Int, v: Int) {
-                      store.edit().putInt(keys[i], v).apply()
-                      val normalized = when (i) {
-                          2 -> (v - 180) / 180.0
-                          else -> v / 100.0
+                  panel.addView(enabled)
+                  panel.addView(label("SHADER FOLDER"))
+                  val folderLabel = label(store.getString("folder_uri", null) ?: "Belum ada folder dipilih", 11f)
+                  panel.addView(folderLabel)
+                  val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+                  panel.addView(list)
+                  fun refresh(uriText: String?) {
+                      list.removeAllViews()
+                      if (uriText.isNullOrBlank()) {
+                          list.addView(label("Pilih folder untuk mencari file shader GLSL."))
+                          return
                       }
-                      apply(keys[i], normalized)
-                  }
-                  for (i in keys.indices) {
-                      val value = store.getInt(keys[i], defaults[i]).coerceIn(0, maxima[i])
-                      val caption = label("")
-                      fun render(v: Int) {
-                          val shown = if (i == 2) v - 180 else v
-                          caption.text = names[i] + ": " + shown + if (i == 2) "°" else "%"
-                      }
-                      render(value)
-                      content.addView(caption)
-                      val seek = SeekBar(activity).apply {
-                          max = maxima[i]
-                          progress = value
-                          setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                              override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
-                              override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
-                              override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                                  render(progress)
-                                  if (fromUser) setValue(i, progress)
+                      try {
+                          val tree = android.net.Uri.parse(uriText)
+                          val documentId = DocumentsContract.getTreeDocumentId(tree)
+                          val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, documentId)
+                          val cursor = activity.contentResolver.query(
+                              children,
+                              arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                                  DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                                  DocumentsContract.Document.COLUMN_MIME_TYPE),
+                              null, null, null
+                          )
+                          var count = 0
+                          cursor?.use { c ->
+                              val nameCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                              val mimeCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                              while (c.moveToNext()) {
+                                  val name = c.getString(nameCol) ?: continue
+                                  val ext = name.substringAfterLast('.', "").lowercase()
+                                  if (ext in setOf("glsl", "frag", "vert", "spv")) {
+                                      list.addView(label("• " + name, 12f))
+                                      count++
+                                  }
                               }
-                          })
+                          }
+                          if (count == 0) list.addView(label("Belum ditemukan file .glsl, .frag, .vert, atau .spv."))
+                          else list.addView(label("$count file shader terdeteksi."))
+                      } catch (e: Exception) {
+                          list.addView(label("Folder tidak dapat dibaca. Pilih ulang folder."))
                       }
-                      bars.add(seek)
-                      content.addView(seek)
+                      list.addView(label("Catatan: daftar ini mendeteksi file. Pemuat dan eksekusi shader Vulkan eksternal belum diaktifkan.", 10f))
                   }
-                  fun preset(name: String, values: IntArray) {
-                      store.edit().putString("preset", name).apply()
-                      values.forEachIndexed { i, v ->
-                          bars[i].progress = v.coerceIn(0, maxima[i])
-                          setValue(i, bars[i].progress)
+                  val currentUri = store.getString("folder_uri", null)
+                  refresh(currentUri)
+                  val choose = Button(activity).apply {
+                      text = "PILIH FOLDER"
+                      setOnClickListener {
+                          val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                              addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                  Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                          }
+                          activity.startActivityForResult(intent, FOLDER_REQUEST)
                       }
                   }
-                  content.addView(label("BUILT-IN PRESETS"))
-                  val presets = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-                  listOf(
-                      "Natural" to intArrayOf(20, 12, 180, 100, 100),
-                      "Stadium HDR" to intArrayOf(38, 30, 180, 125, 108),
-                      "Broadcast" to intArrayOf(28, 20, 180, 112, 104),
-                  ).forEach { (name, values) ->
-                      presets.addView(Button(activity).apply {
-                          text = name
-                          setOnClickListener { preset(name, values) }
-                      }, LinearLayout.LayoutParams(0, px(38), 1f))
-                  }
-                  content.addView(presets)
-                  content.addView(label("EXTERNAL PRESETS  •  " + folder.absolutePath))
-                  folder.listFiles { file -> file.isFile && file.extension.equals("json", true) }
-                      ?.sortedBy { it.name.lowercase() }?.forEach { file ->
-                          try {
-                              val json = JSONObject(file.readText())
-                              val values = intArrayOf(
-                                  json.optInt("sharpen", defaults[0]),
-                                  json.optInt("clarity", defaults[1]),
-                                  json.optInt("hue", defaults[2]),
-                                  json.optInt("saturation", defaults[3]),
-                                  json.optInt("luminance", defaults[4]),
-                              )
-                              content.addView(Button(activity).apply {
-                                  text = file.nameWithoutExtension
-                                  setOnClickListener { preset(file.nameWithoutExtension, values) }
-                              })
-                          } catch (_: Exception) { }
-                      }
-                  content.addView(label("Add JSON presets to the SHADERS folder. Keys: sharpen, clarity, hue, saturation, luminance."))
+                  panel.addView(choose)
                   val close = Button(activity).apply { text = "CLOSE" }
                   panel.addView(close)
                   val dialog = AlertDialog.Builder(activity).setView(panel).create()
                   close.setOnClickListener { dialog.dismiss() }
-                  dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-                  dialog.setOnDismissListener { }
                   dialog.show()
                   dialog.window?.let { window ->
                       window.setBackgroundDrawableResource(android.R.color.transparent)
                       window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                       window.setDimAmount(0.12f)
                       window.setGravity(Gravity.START or Gravity.CENTER_VERTICAL)
-                      val width = (activity.resources.displayMetrics.widthPixels * 0.34f).toInt().coerceAtLeast(px(240))
+                      val width = (activity.resources.displayMetrics.widthPixels * 0.42f).toInt().coerceAtLeast(px(260))
                       window.setLayout(width.coerceAtMost(activity.resources.displayMetrics.widthPixels / 2), (activity.resources.displayMetrics.heightPixels * 0.88f).toInt())
                   }
                   NativeBridge.nativeSetOption("PES17_KOX_SHADER", if (enabled.isChecked) "1" else "")
+              }
+
+              fun handleFolderResult(activity: Activity, resultCode: Int, data: Intent?) {
+                  if (resultCode != Activity.RESULT_OK || data?.data == null) return
+                  val uri = data.data!!
+                  val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                  try {
+                      activity.contentResolver.takePersistableUriPermission(uri, flags)
+                      activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
+                          .edit().putString("folder_uri", uri.toString()).apply()
+                      Toast.makeText(activity, "Folder shader tersimpan. Buka KOX LIVE SHADER untuk memindai.", Toast.LENGTH_LONG).show()
+                  } catch (_: Exception) {
+                      Toast.makeText(activity, "Izin folder gagal disimpan. Coba pilih ulang.", Toast.LENGTH_LONG).show()
+                  }
               }
           }
           ''', encoding="utf-8")
