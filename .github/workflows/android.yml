@@ -1861,7 +1861,7 @@ jobs:
           # Do not hard-force 30 FPS whenever frame generation is enabled;
           # the explicit frame-limit preference remains authoritative.
           new = "        val fpsLimit = prefs.fpsLimit.coerceIn(30, 120).toString()"
-          g, count = re.subn(r"(?ms)^ {8}val fpsLimit = when \\{\\n.*?^ {8}\\}", new, g, count=1)
+          g, count = re.subn(r"(?ms)^ {8}val fpsLimit = when \{\n.*?^ {8}\}", new, g, count=1)
           if count != 1 and new not in g:
               raise SystemExit(f"FPS limit dispatch structural patch mismatch: {count}")
           game.write_text(g, encoding="utf-8")
