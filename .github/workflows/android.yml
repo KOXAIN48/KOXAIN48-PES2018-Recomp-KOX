@@ -1174,7 +1174,7 @@ jobs:
           # The renderer accepts PES17_SCALE as an integer multiplier, not arbitrary pixel dimensions.
           prefs = root / "android/app/src/main/java/com/pes2017/recomp/Prefs.kt"
           ps = prefs.read_text()
-          if "get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(0, 3)" not in ps:
+          if "get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(1, 3)" not in ps:
               raise SystemExit("Native render multiplier preference is missing")
           settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
           ss = settings.read_text()
