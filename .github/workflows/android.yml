@@ -488,6 +488,60 @@ jobs:
                   checklist.addView(grid, LinearLayout.LayoutParams(
                       ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                   ))
+                  val appearanceButton = android.widget.Button(this).apply {
+                      text = "HUD APPEARANCE"
+                      setOnClickListener {
+                          val appearance = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
+                          val content = LinearLayout(this@GameActivity).apply {
+                              orientation = LinearLayout.VERTICAL
+                              setPadding(pad(20), pad(8), pad(20), pad(8))
+                          }
+                          fun addSlider(title: String, key: String, min: Int, max: Int, fallback: Int) {
+                              val label = TextView(this@GameActivity).apply {
+                                  text = "$title: ${appearance.getInt(key, fallback)}"
+                                  setTextColor(Color.WHITE)
+                              }
+                              content.addView(label)
+                              content.addView(SeekBar(this@GameActivity).apply {
+                                  this.max = max - min
+                                  progress = (appearance.getInt(key, fallback) - min).coerceIn(0, max - min)
+                                  setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                                      override fun onProgressChanged(seekBar: SeekBar, value: Int, fromUser: Boolean) {
+                                          val actual = value + min
+                                          label.text = "$title: $actual"
+                                          appearance.edit().putInt(key, actual).apply()
+                                      }
+                                      override fun onStartTrackingTouch(seekBar: SeekBar) {}
+                                      override fun onStopTrackingTouch(seekBar: SeekBar) {}
+                                  })
+                              })
+                          }
+                          addSlider("Text size", "text_size", 9, 24, 13)
+                          addSlider("Background opacity", "bg_alpha", 0, 100, 0)
+                          val bold = androidx.appcompat.widget.SwitchCompat(this@GameActivity).apply {
+                              text = "Bold text"
+                              setTextColor(Color.WHITE)
+                              isChecked = appearance.getBoolean("bold", true)
+                              setOnCheckedChangeListener { _, on -> appearance.edit().putBoolean("bold", on).apply() }
+                          }
+                          content.addView(bold)
+                          val horizontal = androidx.appcompat.widget.SwitchCompat(this@GameActivity).apply {
+                              text = "Horizontal layout"
+                              setTextColor(Color.WHITE)
+                              isChecked = appearance.getBoolean("horizontal", false)
+                              setOnCheckedChangeListener { _, on -> appearance.edit().putBoolean("horizontal", on).apply() }
+                          }
+                          content.addView(horizontal)
+                          AlertDialog.Builder(this@GameActivity)
+                              .setTitle("FPS HUD Appearance")
+                              .setView(content)
+                              .setPositiveButton(android.R.string.ok, null)
+                              .show()
+                      }
+                  }
+                  checklist.addView(appearanceButton, LinearLayout.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                  ))
                   val dialog = AlertDialog.Builder(this)
                       .setTitle(R.string.hud_menu)
                       .setView(checklist)
