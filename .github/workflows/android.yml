@@ -1980,15 +1980,14 @@ jobs:
           ''', encoding="utf-8")
           game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
           s = game.read_text(encoding="utf-8")
-          old = '''labels.add(getString(R.string.kox_shader_menu) to { _: android.content.DialogInterface ->
-                          startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_TAB, SettingsActivity.TAB_SHADER))
-                      })'''
-          new = '''labels.add(getString(R.string.kox_shader_menu) to { _: android.content.DialogInterface ->
-                          KoxShaderPanel.show(this)
-                      })'''
-          if s.count(old) != 1:
-              raise SystemExit("Pause shader route replacement guard failed")
-          game.write_text(s.replace(old, new), encoding="utf-8")
+          import re
+          route_pattern = r'labels\\.add\\(getString\\(R\\.string\\.kox_shader_menu\\) to \\{ _: android\\.content\\.DialogInterface ->\\s*startActivity\\(Intent\\(this, SettingsActivity::class\\.java\\)\\.putExtra\\(SettingsActivity\\.EXTRA_TAB, SettingsActivity\\.TAB_SHADER\\)\\)\\s*\\}\\)'
+          gs, route_count = re.subn(route_pattern,
+              'labels.add(getString(R.string.kox_shader_menu) to { _: android.content.DialogInterface ->\\n                KoxShaderPanel.show(this)\\n            })',
+              gs, count=1)
+          if route_count != 1 and "KoxShaderPanel.show(this)" not in gs:
+              raise SystemExit(f"Pause shader route structural patch mismatch: {route_count}")
+          game.write_text(gs, encoding="utf-8")
           print("Dedicated compact left-side pause shader panel and external JSON preset loader installed.")
           PY
 
