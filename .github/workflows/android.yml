@@ -1754,44 +1754,58 @@ jobs:
                   initialHudParams.leftMargin = hudPositionStore.getInt("x", pad(12)).coerceAtLeast(0)
                   initialHudParams.topMargin = hudPositionStore.getInt("y", pad(12)).coerceAtLeast(0)
                   statsText.layoutParams = initialHudParams
+                  // Drag in screen-relative deltas and translate the view itself.
+                  // This avoids stale FrameLayout margins and allows movement in every direction.
                   var hudDownX = 0f
                   var hudDownY = 0f
-                  var hudStartLeft = 0
-                  var hudStartTop = 0
+                  var hudStartTranslationX = 0f
+                  var hudStartTranslationY = 0f
                   var hudDragged = false
                   statsText.setOnTouchListener { view, event ->
                       when (event.actionMasked) {
-                          MotionEvent.ACTION_DOWN -> {
-                              val lp = view.layoutParams as FrameLayout.LayoutParams
+                          android.view.MotionEvent.ACTION_DOWN -> {
                               hudDownX = event.rawX
                               hudDownY = event.rawY
-                              hudStartLeft = lp.leftMargin
-                              hudStartTop = lp.topMargin
+                              hudStartTranslationX = view.translationX
+                              hudStartTranslationY = view.translationY
                               hudDragged = false
+                              view.parent?.requestDisallowInterceptTouchEvent(true)
                               true
                           }
-                          MotionEvent.ACTION_MOVE -> {
-                              val dx = (event.rawX - hudDownX).roundToInt()
-                              val dy = (event.rawY - hudDownY).roundToInt()
-                              if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > pad(5)) hudDragged = true
+                          android.view.MotionEvent.ACTION_MOVE -> {
+                              val dx = event.rawX - hudDownX
+                              val dy = event.rawY - hudDownY
+                              if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > pad(4)) hudDragged = true
                               if (hudDragged) {
-                                  val lp = view.layoutParams as FrameLayout.LayoutParams
-                                  lp.gravity = Gravity.TOP or Gravity.START
-                                  lp.leftMargin = (hudStartLeft + dx).coerceIn(0, (hudContainer.width - view.width).coerceAtLeast(0))
-                                  lp.topMargin = (hudStartTop + dy).coerceIn(0, (hudContainer.height - view.height).coerceAtLeast(0))
-                                  view.layoutParams = lp
+                                  val parent = view.parent as? View
+                                  val maxX = ((parent?.width ?: hudContainer.width) - view.right).toFloat()
+                                  val minX = -view.left.toFloat()
+                                  val maxY = ((parent?.height ?: hudContainer.height) - view.bottom).toFloat()
+                                  val minY = -view.top.toFloat()
+                                  view.translationX = (hudStartTranslationX + dx).coerceIn(minX, maxX.coerceAtLeast(minX))
+                                  view.translationY = (hudStartTranslationY + dy).coerceIn(minY, maxY.coerceAtLeast(minY))
                               }
                               true
                           }
-                          MotionEvent.ACTION_UP -> {
-                              val lp = view.layoutParams as FrameLayout.LayoutParams
-                              hudPositionStore.edit().putInt("x", lp.leftMargin).putInt("y", lp.topMargin).apply()
+                          android.view.MotionEvent.ACTION_UP -> {
+                              hudPositionStore.edit()
+                                  .putFloat("tx", view.translationX)
+                                  .putFloat("ty", view.translationY)
+                                  .apply()
+                              view.parent?.requestDisallowInterceptTouchEvent(false)
                               if (!hudDragged) view.performClick()
                               true
                           }
-                          MotionEvent.ACTION_CANCEL -> true
+                          android.view.MotionEvent.ACTION_CANCEL -> {
+                              view.parent?.requestDisallowInterceptTouchEvent(false)
+                              true
+                          }
                           else -> false
                       }
+                  }
+                  statsText.post {
+                      statsText.translationX = hudPositionStore.getFloat("tx", 0f)
+                      statsText.translationY = hudPositionStore.getFloat("ty", 0f)
                   }
           """
               s = s.replace(anchor, replacement, 1)
@@ -1912,12 +1926,6 @@ jobs:
                   statsText.elevation = pad(12).toFloat()
                   statsText.setPadding(pad(5), pad(4), pad(5), pad(4))
           """, 1)
-          g = g.replace("                          MotionEvent.ACTION_DOWN -> {",
-                        "                          MotionEvent.ACTION_DOWN -> {\n                              view.parent?.requestDisallowInterceptTouchEvent(true)", 1)
-          g = g.replace("                          MotionEvent.ACTION_UP -> {",
-                        "                          MotionEvent.ACTION_UP -> {\n                              view.parent?.requestDisallowInterceptTouchEvent(false)", 1)
-          g = g.replace("                          MotionEvent.ACTION_CANCEL -> true",
-                        "                          MotionEvent.ACTION_CANCEL -> { view.parent?.requestDisallowInterceptTouchEvent(false); true }", 1)
 
           # Do not hard-force 30 FPS whenever frame generation is enabled;
           # the explicit frame-limit preference remains authoritative.
