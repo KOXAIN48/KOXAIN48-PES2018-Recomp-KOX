@@ -1828,11 +1828,11 @@ jobs:
 
           # Patch Quick Graphics FPS slider by matching the actual Kotlin statements.
           import re
-          q, n1 = re.subn(r"val fps = SeekBar\\(activity\\)\\.apply \\{ max = 6 \\}",
+          q, n1 = re.subn(r"val fps = SeekBar\(activity\)\.apply \{ max = 6 \}",
                           "val fps = SeekBar(activity).apply { max = 18 }", q, count=1)
-          q, n2 = re.subn(r"fps\\.progress = \\(v\\.fps - 30\\) / 5",
+          q, n2 = re.subn(r"fps\.progress = \(v\.fps - 30\) / 5",
                           "fps.progress = ((v.fps - 30) / 5).coerceIn(0, 18)", q, count=1)
-          q, n3 = re.subn(r"v\\.fps = 30 \\+ value \\* 5",
+          q, n3 = re.subn(r"v\.fps = 30 \+ value \* 5",
                           "v.fps = (30 + value * 5).coerceIn(30, 120)", q, count=1)
           if not ("max = 18" in q and "coerceIn(30, 120)" in q and "coerceIn(0, 18)" in q):
               raise SystemExit(f"Quick Graphics 120 FPS slider patch failed: max={n1}, progress={n2}, value={n3}")
