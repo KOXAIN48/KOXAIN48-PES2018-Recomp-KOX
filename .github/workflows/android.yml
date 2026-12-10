@@ -1465,7 +1465,7 @@ jobs:
                       LOGI("renderer: internal render target %ux%u", g.presentWidth, g.presentHeight);'''
           if rs.count(old_scale) != 1: raise SystemExit("native render target scale block anchor mismatch")
           rs = rs.replace(old_scale, new_scale)
-          rs, stale_count = re.subn(r'\\n\\s*if \\(g\\.scale != asked\\).*?\\n\\s*// PES17_BALL_SCALE', '\\n        // PES17_BALL_SCALE', rs, count=1, flags=re.S)
+          rs, stale_count = re.subn(r'\n\s*if \(g\.scale != asked\).*?\n\s*// PES17_BALL_SCALE', '\n        // PES17_BALL_SCALE', rs, count=1, flags=re.S)
           if stale_count != 1: raise SystemExit("stale multiplier log cleanup anchor mismatch")
           renderer.write_text(rs, encoding="utf-8")
 
