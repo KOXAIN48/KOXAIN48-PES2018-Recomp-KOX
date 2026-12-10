@@ -872,6 +872,30 @@ jobs:
           if ps.count(old_rate_gate) != 1:
               raise SystemExit("Android 120 Hz guest-blank patch anchor mismatch")
           ps = ps.replace(old_rate_gate, new_rate_gate)
+
+          # Fallback for Android Vulkan drivers without VK_KHR_present_wait:
+          # use the actual Android display mode period for guest blank pacing.
+          # The present-wait path remains preferred because it measures real scanout.
+          old_no_wait = "        if (!g.presentWait) return;"
+          new_no_wait = """        if (!g.presentWait)
+          {
+              if (hz >= 119.0 && hz <= 121.0)
+              {
+                  g.nominalNs = g.periodNs;
+                  g.guestPeriodNs.store(uint64_t(g.periodNs), std::memory_order_relaxed);
+                  g.guestPeriodAt.store(Nanoseconds(), std::memory_order_relaxed);
+                  LOGI("vulkan: VK_KHR_present_wait unavailable; using Android 120 Hz mode period for guest pacing");
+              }
+              return;
+          }"""
+          if ps.count(old_no_wait) != 1:
+              raise SystemExit("120 Hz no-present-wait fallback anchor mismatch")
+          ps = ps.replace(old_no_wait, new_no_wait)
+          old_stale = "    if (!period || Nanoseconds() - g.guestPeriodAt.load(std::memory_order_relaxed) > 500'000'000)"
+          new_stale = "    if (!period || (g.presentWait && Nanoseconds() - g.guestPeriodAt.load(std::memory_order_relaxed) > 500'000'000))"
+          if ps.count(old_stale) != 1:
+              raise SystemExit("120 Hz fallback blank-period expiry anchor mismatch")
+          ps = ps.replace(old_stale, new_stale)
           presenter.write_text(ps)
 
 
