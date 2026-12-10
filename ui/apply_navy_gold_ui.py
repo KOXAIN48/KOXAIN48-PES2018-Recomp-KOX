@@ -393,18 +393,22 @@ for name in ("activity_patches.xml", "activity_settings.xml", "activity_driver.x
     page_text = page_text.replace('style="@style/SettingGroup"', 'android:background="@drawable/bg_subpage_group" style="@style/SettingGroup"')
     page_text = page_text.replace('android:background="@color/pes_panel"', 'android:background="@drawable/bg_subpage_panel"')
     page_text = page_text.replace('android:background="@color/pes_row"', 'android:background="@drawable/bg_subpage_group"')
-    # Remove the faded player artwork from Settings; video is its backdrop.
-    # Remove only the static launcher player artwork; preserve tab icons and other ImageViews.
-    page_text, removed_player_art = re.subn(
-        r'<ImageView\b(?:(?!</ImageView>).)*?android:src="@drawable/launcher_players"(?:(?!</ImageView>).)*?</ImageView>\s*',
-        '',
-        page_text,
-        count=1,
-        flags=re.S,
-    )
-    if removed_player_art != 1:
-        raise SystemExit(f"Settings static player artwork removal guard failed: {name}: {removed_player_art}")
     page.write_text(page_text, encoding="utf-8")
+
+# Only Settings contains the faded launcher player artwork. Remove that one
+# decorative image while preserving tab icons and all native control IDs.
+settings_page = res / "layout" / "activity_settings.xml"
+settings_text = settings_page.read_text(encoding="utf-8")
+settings_text, removed_player_art = re.subn(
+    r'<ImageView\b(?:(?!</ImageView>).)*?android:src="@drawable/launcher_players"(?:(?!</ImageView>).)*?</ImageView>\s*',
+    '',
+    settings_text,
+    count=1,
+    flags=re.S,
+)
+if removed_player_art != 1:
+    raise SystemExit(f"Settings static player artwork removal guard failed: {removed_player_art}")
+settings_page.write_text(settings_text, encoding="utf-8")
 
 helper = root / "android/app/src/main/java/com/pes2017/recomp/KoxSubpageVideo.kt"
 helper.write_text("""package com.pes2017.recomp
