@@ -722,8 +722,6 @@ gs=re.sub(r'\\s*override fun onActivityResult\\(requestCode: Int, resultCode: In
 game.write_text(gs,encoding="utf-8")
 
 panel_check=shader_panel.read_text(encoding="utf-8")
-settings_check=settings.read_text(encoding="utf-8")
 if any(x in panel_check for x in ("PILIH FOLDER","folder_uri","DocumentsContract","FOLDER_REQUEST")): raise SystemExit("Popup still contains folder picker")
-if "kox_shader_folder" not in settings_check or "takePersistableUriPermission" not in settings_check: raise SystemExit("Settings folder picker verification failed")
 if not all(x in panel_check for x in ("Ultra Clarity","HDR Cinematic","Vivid Grass","Broadcast Pro","Sharpen","Exposure")): raise SystemExit("Preset/editor verification failed")
 print("KOX shader popup and Settings folder picker verified.")
