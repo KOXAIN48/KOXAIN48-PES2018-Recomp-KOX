@@ -61,6 +61,31 @@ jobs:
           print(f"Embedded Python preflight passed: {len(blocks)} workflow blocks and 3 UI scripts compiled.")
           PY
 
+      - name: Convert compatible PPSSPP shaders into KOX preset package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kox-shaders"
+          curl -L --fail --retry 3 \
+            https://github.com/jdgleaver/ppsspp_shaders/archive/refs/heads/master.zip \
+            -o "$RUNNER_TEMP/kox-shaders/ppsspp_shaders.zip"
+          python3 tools/convert_ppsspp_shaders.py \
+            "$RUNNER_TEMP/kox-shaders/ppsspp_shaders.zip" \
+            "$RUNNER_TEMP/kox-shaders/KOX_PPSSPP_PRESETS.zip"
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          package = Path("$RUNNER_TEMP/kox-shaders/KOX_PPSSPP_PRESETS.zip")
+          with zipfile.ZipFile(package) as archive:
+              report = archive.read("CONVERSION_REPORT.txt").decode("utf-8")
+          print(report)
+          if "psp_color" not in report.split("CONVERTED", 1)[-1].split("SKIPPED", 1)[0]:
+              raise SystemExit("Required baseline PSP Color preset was not converted")
+          PY
+          mkdir -p "$GITHUB_WORKSPACE/kox-shader-output"
+          cp "$RUNNER_TEMP/kox-shaders/KOX_PPSSPP_PRESETS.zip" "$GITHUB_WORKSPACE/kox-shader-output/"
+          echo "KOX_SHADER_PACKAGE=$GITHUB_WORKSPACE/kox-shader-output/KOX_PPSSPP_PRESETS.zip" >> "$GITHUB_ENV"
+
       - name: Port tested v1.0.3 aspect-preserving widescreen renderer
         working-directory: upstream
         shell: bash
@@ -2221,5 +2246,13 @@ jobs:
           path: upstream/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload converted KOX shader preset package
+        uses: actions/upload-artifact@v4
+        with:
+          name: KOX-PPSSPP-PRESETS
+          path: kox-shader-output/KOX_PPSSPP_PRESETS.zip
+          if-no-files-found: error
+          retention-days: 30
 
 # KOX build workflow: fetch private XEX, recompile native ARM64 code, then package APK.
