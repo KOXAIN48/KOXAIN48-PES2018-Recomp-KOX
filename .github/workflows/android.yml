@@ -1842,10 +1842,10 @@ jobs:
           # Make the HUD an actual touch target above the controller layer.
           game = root / "GameActivity.kt"
           g = game.read_text(encoding="utf-8")
-          anchor = "                  // kox_fps_hud_drag: restore and persist free HUD position."
-          if anchor not in g:
-              raise SystemExit("Draggable HUD block is missing")
-          g = g.replace(anchor, anchor + """
+          marker = "// kox_fps_hud_drag: restore and persist free HUD position."
+          if marker not in g:
+              raise SystemExit("Draggable HUD marker is missing after HUD installation")
+          g = g.replace(marker, marker + """
                   statsText.isClickable = true
                   statsText.isFocusable = true
                   statsText.elevation = pad(12).toFloat()
