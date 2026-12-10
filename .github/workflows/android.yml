@@ -864,9 +864,9 @@ jobs:
           presenter = root / "runtime/gpu/vulkan/presenter.cpp"
           ps = presenter.read_text()
           old_display_comment = """    // A display at another rate cannot show 60 frames a second evenly anyway,
-    // and the title keeps its own 60."""
+              // and the title keeps its own 60."""
           new_display_comment = """    // At 120 Hz the guest can follow the display when its FPS limit is raised;
-    // other non-60 rates keep the title's own 60 Hz blank."""
+              // other non-60 rates keep the title's own 60 Hz blank."""
           if ps.count(old_display_comment) != 1:
               raise SystemExit("Android display pacing comment anchor mismatch")
           ps = ps.replace(old_display_comment, new_display_comment)
