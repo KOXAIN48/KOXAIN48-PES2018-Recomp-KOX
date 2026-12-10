@@ -1450,11 +1450,6 @@ jobs:
               g.presentHeight = 610;'''
           if rs.count(old_init) != 1: raise SystemExit("renderer default dimensions anchor mismatch")
           rs = rs.replace(old_init, new_init)
-          old_scale = '''        const uint32_t asked = uint32_t(std::clamp<uint64_t>(env::Number("PES17_SCALE", 1), 1, 3));
-                      g.scale = asked;
-                      while (g.scale > 1 && 4096 * g.scale > properties.limits.maxImageDimension2D) g.scale--;
-                      g.presentWidth *= g.scale;
-                      g.presentHeight *= g.scale;'''
           new_scale = '''        const uint32_t maxDimension = properties.limits.maxImageDimension2D;
                       const uint32_t askedWidth = uint32_t(std::clamp<uint64_t>(env::Number("PES17_RENDER_WIDTH", 1356), 320, 4096));
                       const uint32_t askedHeight = uint32_t(std::clamp<uint64_t>(env::Number("PES17_RENDER_HEIGHT", 610), 240, 4096));
@@ -1463,8 +1458,9 @@ jobs:
                       g.presentHeight = std::max(240u, uint32_t(askedHeight * fit));
                       g.scale = 1;
                       LOGI("renderer: internal render target %ux%u", g.presentWidth, g.presentHeight);'''
-          if rs.count(old_scale) != 1: raise SystemExit("native render target scale block anchor mismatch")
-          rs = rs.replace(old_scale, new_scale)
+          scale_pattern = r'(?ms)^([ \\t]*)const uint32_t asked = uint32_t\\(std::clamp<uint64_t>\\(env::Number\\("PES17_SCALE", 1\\), 1, 3\\)\\);.*?^[ \\t]*g\\.presentHeight \\*= g\\.scale;'
+          rs, scale_count = re.subn(scale_pattern, lambda m: m.group(1) + new_scale.replace('\\n', '\\n' + m.group(1)), rs, count=1)
+          if scale_count != 1: raise SystemExit("native render target scale structural patch mismatch")
           rs, stale_count = re.subn(r'\n\s*if \(g\.scale != asked\).*?\n\s*// PES17_BALL_SCALE', '\n        // PES17_BALL_SCALE', rs, count=1, flags=re.S)
           if stale_count != 1: raise SystemExit("stale multiplier log cleanup anchor mismatch")
           renderer.write_text(rs, encoding="utf-8")
