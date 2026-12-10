@@ -613,3 +613,175 @@ print(
     f"KOX navy/gold UI installed: {len(copies)} resources; "
     f"native submenu routes preserved; landscape activities updated: {count}."
 )
+
+# KOX LIVE SHADER popup cleanup: folder selection belongs to Settings > SHADER.
+# Runs after the workflow-generated shader panel and Settings tab.
+shader_panel = root / "android/app/src/main/java/com/pes2017/recomp/KoxShaderPanel.kt"
+shader_panel.write_text(r'''package com.pes2017.recomp
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.appcompat.widget.SwitchCompat
+
+object KoxShaderPanel {
+    private const val PREFS = "kox_live_shader"
+    private data class Values(val sharpen:Int,val clarity:Int,val contrast:Int,val saturation:Int,val hdr:Int,val vibrance:Int,val exposure:Int)
+    private val presets = linkedMapOf(
+        "Natural" to Values(18,12,100,100,0,8,100),
+        "Ultra Clarity" to Values(42,38,108,105,8,12,100),
+        "HDR Cinematic" to Values(28,24,115,112,42,10,102),
+        "Vivid Grass" to Values(24,18,105,128,12,38,100),
+        "Broadcast Pro" to Values(32,26,110,115,18,18,101)
+    )
+    fun show(activity: Activity) {
+        val store = activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
+        val density = activity.resources.displayMetrics.density
+        fun px(v:Int) = (v*density).toInt()
+        val panel = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(14),px(10),px(14),px(10))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(238,7,22,48)); cornerRadius=px(12).toFloat()
+                setStroke(px(1),Color.argb(190,214,177,91))
+            }
+        }
+        fun label(s:String,size:Float=12f) = TextView(activity).apply {
+            text=s; textSize=size; setTextColor(Color.WHITE); setPadding(0,px(3),0,px(2))
+        }
+        panel.addView(label("KOX LIVE SHADER",18f))
+        val enabled = SwitchCompat(activity).apply {
+            text="SHADER ON / OFF"; setTextColor(Color.WHITE)
+            isChecked=store.getBoolean("enabled",false)
+        }
+        panel.addView(enabled)
+        val defs = linkedMapOf("sharpen" to 18,"clarity" to 12,"contrast" to 100,"saturation" to 100,"hdr" to 0,"vibrance" to 8,"exposure" to 100)
+        val maxima = linkedMapOf("sharpen" to 100,"clarity" to 100,"contrast" to 150,"saturation" to 200,"hdr" to 100,"vibrance" to 100,"exposure" to 200)
+        val titles = linkedMapOf("sharpen" to "Sharpen","clarity" to "Clarity","contrast" to "Contrast","saturation" to "Saturation","hdr" to "HDR Strength","vibrance" to "Vibrance","exposure" to "Exposure")
+        val bars = linkedMapOf<String,SeekBar>()
+        fun applyNative() {
+            NativeBridge.nativeSetOption("PES17_KOX_SHADER",if(enabled.isChecked) "1" else "")
+            for (key in defs.keys) {
+                val v=store.getInt(key,defs[key]!!)
+                NativeBridge.nativeSetOption("PES17_KOX_"+key.uppercase(),(v/100.0).toString())
+            }
+        }
+        panel.addView(label("PRESET"))
+        val row=LinearLayout(activity).apply { orientation=LinearLayout.HORIZONTAL }
+        for (name in presets.keys) {
+            row.addView(Button(activity).apply {
+                text=name; textSize=9f; isAllCaps=false; setPadding(px(2),0,px(2),0)
+                setOnClickListener {
+                    val v=presets[name]!!
+                    val entries=linkedMapOf("sharpen" to v.sharpen,"clarity" to v.clarity,"contrast" to v.contrast,"saturation" to v.saturation,"hdr" to v.hdr,"vibrance" to v.vibrance,"exposure" to v.exposure)
+                    val edit=store.edit().putString("preset",name)
+                    for ((k,n) in entries) edit.putInt(k,n)
+                    edit.apply()
+                    for ((k,n) in entries) bars[k]?.progress=n
+                    applyNative()
+                }
+            },LinearLayout.LayoutParams(0,px(38),1f))
+        }
+        panel.addView(row)
+        for (key in defs.keys) {
+            val title=titles[key]!!
+            val text=label("")
+            panel.addView(text)
+            val bar=SeekBar(activity).apply {
+                max=maxima[key]!!
+                progress=store.getInt(key,defs[key]!!).coerceIn(0,max)
+                text.text=title+": "+progress+"%"
+                setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seek:SeekBar,value:Int,fromUser:Boolean) {
+                        text.text=title+": "+value+"%"
+                        if(fromUser) { store.edit().putInt(key,value).putString("preset","Custom").apply(); applyNative() }
+                    }
+                    override fun onStartTrackingTouch(seek:SeekBar) = Unit
+                    override fun onStopTrackingTouch(seek:SeekBar) = Unit
+                })
+            }
+            text.text=title+": "+bar.progress+"%"
+            bars[key]=bar
+            panel.addView(bar)
+        }
+        enabled.setOnCheckedChangeListener { _,checked -> store.edit().putBoolean("enabled",checked).apply(); applyNative() }
+        val dialog=AlertDialog.Builder(activity).setView(panel).create()
+        dialog.show()
+        dialog.window?.let { w ->
+            w.setBackgroundDrawableResource(android.R.color.transparent)
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            w.setDimAmount(0.12f); w.setGravity(Gravity.START or Gravity.CENTER_VERTICAL)
+            val width=(activity.resources.displayMetrics.widthPixels*0.44f).toInt().coerceAtLeast(px(280))
+            w.setLayout(width.coerceAtMost(activity.resources.displayMetrics.widthPixels/2),(activity.resources.displayMetrics.heightPixels*0.90f).toInt())
+        }
+        applyNative()
+    }
+}
+''',encoding="utf-8")
+
+layout=root/"android/app/src/main/res/layout/activity_settings.xml"
+xml=layout.read_text(encoding="utf-8")
+folder_ui='''                          <TextView android:id="@+id/kox_shader_folder_label" style="@style/SettingHint"
+                              android:layout_width="match_parent" android:layout_height="wrap_content"
+                              android:text="Shader folder: not selected" />
+                          <Button android:id="@+id/kox_shader_folder" android:layout_width="match_parent"
+                              android:layout_height="wrap_content" android:text="SELECT SHADER FOLDER" />
+'''
+if "kox_shader_folder_label" not in xml:
+    anchor='''                          <TextView android:id="@+id/kox_shader_preset_label"'''
+    if xml.count(anchor)!=1: raise SystemExit("Settings shader folder layout anchor mismatch")
+    layout.write_text(xml.replace(anchor,folder_ui+anchor,1),encoding="utf-8")
+
+settings=root/"android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
+source=settings.read_text(encoding="utf-8")
+if "kox_shader_folder_label" not in source:
+    anchor='                  enabled.isChecked = store.getBoolean("enabled", false)'
+    setup='''                  val folderLabel=findViewById<TextView>(R.id.kox_shader_folder_label)
+                  folderLabel.text="Shader folder: "+(store.getString("folder_uri",null) ?: "not selected")
+                  findViewById<Button>(R.id.kox_shader_folder).setOnClickListener {
+                      val intent=Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                          addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                      }
+                      startActivityForResult(intent,7418)
+                  }
+'''
+    if source.count(anchor)!=1: raise SystemExit("Settings shader folder Kotlin anchor mismatch")
+    source=source.replace(anchor,setup+anchor,1)
+    close=source.rfind("}")
+    handler='''
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?) {
+        super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==7418 && resultCode==RESULT_OK && data?.data!=null) {
+            val uri=data.data!!
+            val flags=data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            try {
+                contentResolver.takePersistableUriPermission(uri,flags)
+                getSharedPreferences("kox_live_shader",MODE_PRIVATE).edit().putString("folder_uri",uri.toString()).apply()
+                findViewById<TextView>(R.id.kox_shader_folder_label).text="Shader folder: "+(uri.lastPathSegment ?: "selected")
+            } catch(_:Exception) {
+                findViewById<TextView>(R.id.kox_shader_folder_label).text="Folder permission could not be saved"
+            }
+        }
+    }
+'''
+    if close<0: raise SystemExit("SettingsActivity closing brace missing")
+    source=source[:close]+handler+source[close:]
+    settings.write_text(source,encoding="utf-8")
+
+game=root/"android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
+gs=game.read_text(encoding="utf-8")
+gs=re.sub(r'\\s*override fun onActivityResult\\(requestCode: Int, resultCode: Int, data: android\\.content\\.Intent\\?\\)\\s*\\{\\s*super\\.onActivityResult\\(requestCode, resultCode, data\\)\\s*if \\(requestCode == KoxShaderPanel\\.FOLDER_REQUEST\\)\\s*\\{\\s*KoxShaderPanel\\.handleFolderResult\\(this, resultCode, data\\)\\s*\\}\\s*\\}',"",gs,count=1)
+game.write_text(gs,encoding="utf-8")
+
+pt=shader_panel.read_text(encoding="utf-8")
+st=settings.read_text(encoding="utf-8")
+if any(x in pt for x in ("FOLDER_REQUEST","PILIH FOLDER","folder_uri","DocumentsContract")): raise SystemExit("Popup still contains folder picker")
+if "kox_shader_folder" not in st or "takePersistableUriPermission" not in st: raise SystemExit("Settings folder picker verification failed")
+if not all(x in pt for x in ("Ultra Clarity","HDR Cinematic","Vivid Grass","Broadcast Pro","Sharpen","Exposure")): raise SystemExit("Popup preset/editor verification failed")
+print("KOX shader popup simplified; five presets and seven controls added; folder picker moved to Settings > SHADER.")
