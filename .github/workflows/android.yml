@@ -402,9 +402,15 @@ jobs:
                         val pct = (warmupCompleted * 100) / warmupQueued
                         parts.add("Shaders $pct%")
                     }
-                    append(parts.joinToString("  ·  "))
+                    val separator = if (metric("horizontal", false)) "  |  " else "\\n"
+                    append(parts.joinToString(separator))
                     if (prefs.developerTools) append("  [▼]")
                 }
+                val hudAppearance = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
+                statsText.textSize = hudAppearance.getInt("text_size", 13).toFloat()
+                statsText.setTypeface(null, if (hudAppearance.getBoolean("bold", true)) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                val hudAlpha = hudAppearance.getInt("bg_alpha", 0).coerceIn(0, 100)
+                statsText.setBackgroundColor(Color.argb((hudAlpha * 2.55f).roundToInt(), 0, 0, 0))
           '''
           render_pattern = r'(?ms)^                // As much as the player asked for \(Prefs\.hudLevel\).*?^                \}\n'
           s, render_count = re.subn(render_pattern, lambda _: new_render.rstrip() + "\n", s, count=1)
