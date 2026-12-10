@@ -735,7 +735,7 @@ if "kox_shader_folder_label" not in xml:
 settings=root/"android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
 source=settings.read_text(encoding="utf-8")
 if "kox_shader_folder_label" not in source:
-    anchor='                  enabled.isChecked = store.getBoolean("enabled", false)'
+    anchor='                  val presetLabel = findViewById<TextView>(R.id.kox_shader_preset_label)'
     setup='''                  val folderLabel=findViewById<TextView>(R.id.kox_shader_folder_label)
                   folderLabel.text="Shader folder: "+(store.getString("folder_uri",null) ?: "not selected")
                   findViewById<Button>(R.id.kox_shader_folder).setOnClickListener {
