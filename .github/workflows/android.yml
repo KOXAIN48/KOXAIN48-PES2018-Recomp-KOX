@@ -855,6 +855,19 @@ jobs:
               raise SystemExit("Refresh-rate runtime block patch guard failed in GameActivity.kt")
           game.write_text(s.replace(old_game, new_game))
 
+          # Experimental Android 120 Hz guest-blank follow: the upstream presenter
+          # only lets the guest follow a 60 Hz display, which keeps game pacing at 60.
+          # At 120 Hz, follow the real present clock so the guest can request 120.
+          presenter = root / "runtime/gpu/vulkan/presenter.cpp"
+          ps = presenter.read_text()
+          old_rate_gate = "        if (hz >= 59.0 && hz <= 61.0)"
+          new_rate_gate = "        if ((hz >= 59.0 && hz <= 61.0) || (hz >= 119.0 && hz <= 121.0))"
+          if ps.count(old_rate_gate) != 1:
+              raise SystemExit("Android 120 Hz guest-blank patch anchor mismatch")
+          ps = ps.replace(old_rate_gate, new_rate_gate)
+          presenter.write_text(ps)
+
+
           # Update diagnostic text after removing the legacy prefer60Hz preference.
           capture = root / "android/app/src/main/java/com/pes2017/recomp/CaptureSession.kt"
           s = capture.read_text()
