@@ -743,9 +743,27 @@ jobs:
               raise SystemExit("Frame Limit native dispatch patch guard failed")
           game.write_text(gs.replace(old_limit, new_limit))
 
-          frame_rate = Path("runtime/frame_rate.h").read_text()
-          if "limit >= kConsole" not in frame_rate or "com_maxfps" not in frame_rate:
-              raise SystemExit("Native FPS pacing support verification failed")
+          # Port the VM's interval-based pacing principle into KOX's swap path.
+          # VM reference: Renderer::SetTargetInterval / Display::PaceBrake use
+          # a steady-clock target interval; KOX applies the same deadline model
+          # in frame_rate::PaceSwap without importing the VM's incompatible JNI.
+          frame_path = Path("runtime/frame_rate.h")
+          frame_rate = frame_path.read_text()
+          old_guard = "if (limit == 0 || limit >= kConsole) return;"
+          new_guard = "if (limit == 0 || limit == kConsole) return;"
+          if old_guard in frame_rate:
+              frame_rate = frame_rate.replace(old_guard, new_guard, 1)
+          elif new_guard not in frame_rate:
+              raise SystemExit("Native FPS pacing guard not found")
+          old_period = "const auto period = std::chrono::microseconds(1000000 / limit);"
+          new_period = "const auto period = std::chrono::nanoseconds(1000000000LL / limit);"
+          if old_period in frame_rate:
+              frame_rate = frame_rate.replace(old_period, new_period, 1)
+          elif new_period not in frame_rate:
+              raise SystemExit("Native FPS pacing period not found")
+          frame_path.write_text(frame_rate)
+          if "limit >= kConsole" in frame_rate or new_guard not in frame_rate or new_period not in frame_rate:
+              raise SystemExit("Native FPS pacing interval port verification failed")
 
           # Extend the texture-memory slider to 12 GB (96 x 128 MB).
           root = Path(".")
