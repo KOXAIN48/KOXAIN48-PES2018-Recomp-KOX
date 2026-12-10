@@ -715,58 +715,6 @@ panel_text = re.sub(r'(?s)object KoxShaderPanel \\{.*\\n\\}', r'''object KoxShad
 }''', panel_text, count=1)
 shader_panel.write_text(panel_text,encoding="utf-8")
 
-# Put document-tree folder selection on Settings > SHADER.
-layout=root/"android/app/src/main/res/layout/activity_settings.xml"
-xml=layout.read_text(encoding="utf-8")
-if "kox_shader_folder_label" not in xml:
-    folder_ui='''                          <TextView android:id="@+id/kox_shader_folder_label" style="@style/SettingHint"
-                              android:layout_width="match_parent" android:layout_height="wrap_content"
-                              android:text="Shader folder: not selected" />
-                          <Button android:id="@+id/kox_shader_folder" android:layout_width="match_parent"
-                              android:layout_height="wrap_content" android:text="SELECT SHADER FOLDER" />
-'''
-    anchor='android:id="@+id/kox_shader_preset_label"'
-    pos=xml.find(anchor)
-    if pos<0: raise SystemExit("Settings SHADER preset label not found for folder picker insertion")
-    start=xml.rfind("<TextView",0,pos)
-    xml=xml[:start]+folder_ui+xml[start:]
-    layout.write_text(xml,encoding="utf-8")
-
-settings=root/"android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
-source=settings.read_text(encoding="utf-8")
-if "kox_shader_folder_label" not in source:
-    anchor='                  val presetLabel = findViewById<TextView>(R.id.kox_shader_preset_label)'
-    setup='''                  val folderLabel=findViewById<TextView>(R.id.kox_shader_folder_label)
-                  folderLabel.text="Shader folder: "+(store.getString("folder_uri",null) ?: "not selected")
-                  findViewById<Button>(R.id.kox_shader_folder).setOnClickListener {
-                      val intent=Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                          addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                      }
-                      startActivityForResult(intent,7418)
-                  }
-'''
-    if source.count(anchor)!=1: raise SystemExit("SettingsActivity shader folder control anchor mismatch")
-    source=source.replace(anchor,setup+anchor,1)
-    close=source.rfind("}")
-    handler='''
-    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?) {
-        super.onActivityResult(requestCode,resultCode,data)
-        if(requestCode==7418 && resultCode==RESULT_OK && data?.data!=null) {
-            val uri=data.data!!
-            val flags=data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            try {
-                contentResolver.takePersistableUriPermission(uri,flags)
-                getSharedPreferences("kox_live_shader",MODE_PRIVATE).edit().putString("folder_uri",uri.toString()).apply()
-                findViewById<TextView>(R.id.kox_shader_folder_label).text="Shader folder: "+(uri.lastPathSegment ?: "selected")
-            } catch(_:Exception) {
-                findViewById<TextView>(R.id.kox_shader_folder_label).text="Folder permission could not be saved"
-            }
-        }
-    }
-'''
-    source=source[:close]+handler+source[close:]
-    settings.write_text(source,encoding="utf-8")
-
 # Remove stale SAF result forwarding from the in-game Activity.
 game=root/"android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
 gs=game.read_text(encoding="utf-8")
