@@ -1817,6 +1817,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           root = Path("android/app/src/main/java/com/pes2017/recomp")
           quick = root / "QuickGraphics.kt"
@@ -1859,15 +1860,10 @@ jobs:
 
           # Do not hard-force 30 FPS whenever frame generation is enabled;
           # the explicit frame-limit preference remains authoritative.
-          old = """        val fpsLimit = when {
-                      prefs.frameGeneration -> "30"
-                      else -> prefs.fpsLimit.toString()
-                  }"""
-          new = """        val fpsLimit = prefs.fpsLimit.coerceIn(30, 120).toString()"""
-          if old in g:
-              g = g.replace(old, new, 1)
-          elif new not in g:
-              raise SystemExit("FPS limit dispatch block mismatch")
+          new = "        val fpsLimit = prefs.fpsLimit.coerceIn(30, 120).toString()"
+          g, count = re.subn(r"(?ms)^ {8}val fpsLimit = when \\{\\n.*?^ {8}\\}", new, g, count=1)
+          if count != 1 and new not in g:
+              raise SystemExit(f"FPS limit dispatch structural patch mismatch: {count}")
           game.write_text(g, encoding="utf-8")
 
           print("Quick Graphics theme, 30-120 FPS control and HUD touch target patched.")
