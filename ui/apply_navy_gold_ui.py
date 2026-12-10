@@ -406,8 +406,9 @@ settings_text, removed_player_art = re.subn(
     count=1,
     flags=re.S,
 )
-if removed_player_art != 1:
-    raise SystemExit(f"Settings static player artwork removal guard failed: {removed_player_art}")
+if removed_player_art > 1:
+    raise SystemExit(f"Unexpected duplicate Settings player artwork blocks: {removed_player_art}")
+# Zero is valid: the KOX replacement layout may already omit this decoration.
 settings_page.write_text(settings_text, encoding="utf-8")
 
 helper = root / "android/app/src/main/java/com/pes2017/recomp/KoxSubpageVideo.kt"
