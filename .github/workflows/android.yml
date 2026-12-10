@@ -1810,8 +1810,8 @@ jobs:
           """
               s = s.replace(anchor, replacement, 1)
               p.write_text(s, encoding="utf-8")
-          if "kox_fps_hud_drag" not in s or 'putInt("x"' not in s or 'putInt("y"' not in s:
-              raise SystemExit("FPS HUD drag persistence verification failed")
+          if "kox_fps_hud_drag" not in s or 'putFloat("tx"' not in s or 'putFloat("ty"' not in s or "setOnTouchListener" not in s:
+              raise SystemExit("FPS HUD drag persistence verification failed: touch handler or saved translation missing")
           print("FPS HUD can be dragged freely and its position persists across matches.")
           PY
 
