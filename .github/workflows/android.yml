@@ -1826,17 +1826,16 @@ jobs:
           # Dialog styling is handled by the existing KOX launcher theme patch.
           # Avoid brittle string replacement of AlertDialog's terminal .show() chain.
 
-          # Quick Graphics previously exposed only 30-60 FPS, even though the
-          # Settings slider and native preference accepted 30-120.
-          q = quick.read_text(encoding="utf-8")
-          q = q.replace("val fps = SeekBar(activity).apply { max = 6 }",
-                        "val fps = SeekBar(activity).apply { max = 18 }")
-          q = q.replace("fps.progress = (v.fps - 30) / 5",
-                        "fps.progress = ((v.fps - 30) / 5).coerceIn(0, 18)")
-          q = q.replace("v.fps = 30 + value * 5; fpsText.text",
-                        "v.fps = (30 + value * 5).coerceIn(30, 120); fpsText.text")
-          if "max = 18" not in q or "coerceIn(30, 120)" not in q:
-              raise SystemExit("Quick Graphics 120 FPS slider verification failed")
+          # Patch Quick Graphics FPS slider by matching the actual Kotlin statements.
+          import re
+          q, n1 = re.subn(r"val fps = SeekBar\\(activity\\)\\.apply \\{ max = 6 \\}",
+                          "val fps = SeekBar(activity).apply { max = 18 }", q, count=1)
+          q, n2 = re.subn(r"fps\\.progress = \\(v\\.fps - 30\\) / 5",
+                          "fps.progress = ((v.fps - 30) / 5).coerceIn(0, 18)", q, count=1)
+          q, n3 = re.subn(r"v\\.fps = 30 \\+ value \\* 5",
+                          "v.fps = (30 + value * 5).coerceIn(30, 120)", q, count=1)
+          if not ("max = 18" in q and "coerceIn(30, 120)" in q and "coerceIn(0, 18)" in q):
+              raise SystemExit(f"Quick Graphics 120 FPS slider patch failed: max={n1}, progress={n2}, value={n3}")
           quick.write_text(q, encoding="utf-8")
 
           # Make the HUD an actual touch target above the controller layer.
