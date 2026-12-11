@@ -164,46 +164,13 @@ jobs:
           elif 'PES_VSYNC: FIFO is the safe default.' not in p:
               raise SystemExit("Vulkan present mode source guard failed")
 
-          old_display = """        if (hz >= 59.0 && hz <= 61.0)
-                  {
-                      g.nominalNs = g.periodNs;
-                      LOGI("vulkan: the display runs at %.4f Hz; the guest's blank follows it", hz);
-                  }
-                  else
-                      LOGI("vulkan: the display runs at %.3f Hz, not 60; the guest's blank keeps its own"
-                           " clock", hz);"""
-          new_display = """        if (hz >= 50.0 && hz <= 240.0)
-                  {
-                      // Display-clock feedback: adapt the guest blank to the
-                      // measured panel cadence, not only the console's 60 Hz.
-                      // This is KOX's native pacing path; VM GAMEDROID's stripped
-                      // UpdatePaceN symbol is a reference, not copied machine code.
-                      g.nominalNs = g.periodNs;
-                      LOGI("vulkan: display cadence %.4f Hz; guest pacing follows the panel", hz);
-                  }
-                  else
-                      LOGI("vulkan: display rate %.3f Hz is outside the pacing range; using the guest clock", hz);"""
-          if old_display in p:
-              p = p.replace(old_display, new_display)
-          else:
-              # Replace the exact upstream condition, independent of indentation.
-              old_rate = "if (hz >= 59.0 && hz <= 61.0)"
-              new_rate = "if (hz >= 50.0 && hz <= 240.0)"
-              if old_rate in p:
-                  p = p.replace(old_rate, new_rate, 1)
-              elif new_rate not in p:
-                  raise SystemExit("FollowTheDisplay refresh-rate condition not found")
-              p = p.replace("the guest's blank follows it", "guest pacing follows the panel", 1)
-          if "hz >= 50.0 && hz <= 240.0" not in p:
-              raise SystemExit("FollowTheDisplay cadence verification failed")
-          presenter.write_text(p, encoding="utf-8")
+          # Keep upstream FollowTheDisplay unchanged; FPS cap and Vulkan present-mode controls are the native pacing changes.\n          presenter.write_text(p, encoding="utf-8")
 
           # Validate the generated source modifications before compiling.
           checks = {
               "FPS cap supports 30..120": "coerceIn(30, 120)" in ps and "bar(R.id.fps_limit, R.id.fps_limit_label, 18" in ss,
               "VSync persisted and wired": "vsync_enabled" in ps and 'PES_VSYNC' in gs and 'android:id="@+id/vsync_enabled"' in xml,
               "VSync present modes": "VK_PRESENT_MODE_MAILBOX_KHR" in p and "VK_PRESENT_MODE_IMMEDIATE_KHR" in p,
-              "display-paced feedback": "Display cadence %.4f Hz" in p,
               "FPS env alias": 'env::Number("PES_FPS_LIMIT"' in fr,
           }
           for name, ok in checks.items():
