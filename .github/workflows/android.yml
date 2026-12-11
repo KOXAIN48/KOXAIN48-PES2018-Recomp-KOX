@@ -2088,7 +2088,9 @@ jobs:
           g, count = re.subn(r"(?ms)^ {8}val fpsLimit = when \{\n.*?^ {8}\}", new, g, count=1)
           if count != 1 and new not in g:
               # Earlier FPS bridge can normalize the dispatch into one line.
-              g, count = re.subn(r'(?m)^ {8}val fpsLimit = if \(prefs\.frameGeneration\) "30" else prefs\.fpsLimit\.toString\(\)
+              g, count = re.subn(r'(?m)^ {8}val fpsLimit = if \(prefs\.frameGeneration\) "30" else prefs\.fpsLimit\.toString\(\)$', new, g, count=1)
+          if count != 1 and new not in g:
+              raise SystemExit("FPS limit dispatch structural patch mismatch")
 
           print("Quick Graphics theme, 30-120 FPS control and HUD touch target patched.")
           PY
