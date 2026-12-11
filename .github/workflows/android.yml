@@ -913,9 +913,14 @@ jobs:
                       else -> prefs.fpsLimit.toString()
                   }
                   NativeBridge.nativeSetOption("PES17_FPS_LIMIT", fpsOverride?.takeIf { it.isNotEmpty() } ?: fpsLimit)'''
-          if gs.count(old_limit) != 1:
-              raise SystemExit("Frame Limit native dispatch patch guard failed")
-          game.write_text(gs.replace(old_limit, new_limit))
+          new_limit_current = 'val fpsLimit = if (prefs.frameGeneration) "30" else prefs.fpsLimit.toString()'
+          if gs.count(old_limit) == 1:
+              gs = gs.replace(old_limit, new_limit)
+          elif gs.count(new_limit_current) == 1 and 'NativeBridge.nativeSetOption("PES17_FPS_LIMIT"' in gs:
+              pass  # Already widened by the earlier FPS/VSync port.
+          else:
+              raise SystemExit(f"Frame Limit native dispatch patch guard failed: old={gs.count(old_limit)}, current={gs.count(new_limit_current)}")
+          game.write_text(gs)
 
           # Port the VM's interval-based pacing principle into KOX's swap path.
           # VM reference: Renderer::SetTargetInterval / Display::PaceBrake use
