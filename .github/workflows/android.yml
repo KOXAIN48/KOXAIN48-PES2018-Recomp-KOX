@@ -878,8 +878,11 @@ jobs:
           prefs = Path("android/app/src/main/java/com/pes2017/recomp/Prefs.kt")
           ps = prefs.read_text()
           ps, n_get = re.subn(r'\.coerceIn\(30, 60\)', '.coerceIn(30, 120)', ps)
-          if n_get != 2:
-              raise SystemExit(f"Frame Limit preference patch guard failed: {n_get}")
+          # The preceding FPS/VSync port may already have widened the setter;
+          # this stage then widens the getter. Accept either one or two edits,
+          # but require both persisted getter and setter to end at 30..120.
+          if n_get not in (1, 2) or ps.count('.coerceIn(30, 120)') < 2:
+              raise SystemExit(f"Frame Limit preference patch guard failed: edits={n_get}, widened={ps.count('.coerceIn(30, 120)')}")
           prefs.write_text(ps)
 
           settings = Path("android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt")
