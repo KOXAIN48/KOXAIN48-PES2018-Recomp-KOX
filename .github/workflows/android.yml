@@ -25,6 +25,189 @@ jobs:
           path: upstream
           persist-credentials: false
 
+      - name: Port VM GAMEDROID FPS pacing controls into KOX native renderer
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path(".")
+          prefs = root / "android/app/src/main/java/com/pes2017/recomp/Prefs.kt"
+          ps = prefs.read_text(encoding="utf-8")
+          ps = ps.replace("store.getInt(KEY_FPS_LIMIT, 60).coerceIn(30, 60)", "store.getInt(KEY_FPS_LIMIT, 60).coerceIn(30, 120)")
+          ps = ps.replace("set(value) = store.edit().putInt(KEY_FPS_LIMIT, value.coerceIn(30, 60)).apply()", "set(value) = store.edit().putInt(KEY_FPS_LIMIT, value.coerceIn(30, 120)).apply()")
+          if "var vsyncEnabled: Boolean" not in ps:
+              marker = "    // ---- sound ------------------------------------------------------------"
+              if ps.count(marker) != 1:
+                  raise SystemExit("Prefs insertion anchor for VSync missing")
+              ps = ps.replace(marker, """    /** Synchronize Vulkan presentation to the display (PES_VSYNC). */
+              var vsyncEnabled: Boolean
+                  get() = store.getBoolean("vsync_enabled", true)
+                  set(value) = store.edit().putBoolean("vsync_enabled", value).apply()
+
+          """ + marker)
+          if "coerceIn(30, 120)" not in ps or "var vsyncEnabled: Boolean" not in ps:
+              raise SystemExit("Prefs FPS/VSync patch verification failed")
+          prefs.write_text(ps, encoding="utf-8")
+
+          settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
+          ss = settings.read_text(encoding="utf-8")
+          old_bar = """bar(R.id.fps_limit, R.id.fps_limit_label, 6, (prefs.fpsLimit - 30) / 5,
+                      { if (it == 6) getString(R.string.fps_limit_off) else getString(R.string.fps_limit, 30 + it * 5) }) {
+                      prefs.fpsLimit = 30 + it * 5; presetTouched()
+                  }"""
+          new_bar = """bar(R.id.fps_limit, R.id.fps_limit_label, 18, (prefs.fpsLimit - 30) / 5,
+                      { getString(R.string.fps_limit, 30 + it * 5) }) {
+                      prefs.fpsLimit = 30 + it * 5; presetTouched()
+                  }"""
+          if old_bar in ss:
+              ss = ss.replace(old_bar, new_bar)
+          elif "bar(R.id.fps_limit, R.id.fps_limit_label, 18," not in ss:
+              raise SystemExit("FPS slider source guard failed")
+          if "switch(R.id.vsync_enabled, prefs.vsyncEnabled)" not in ss:
+              marker = "        switch(R.id.prefer60, prefs.prefer60Hz) { prefs.prefer60Hz = it }"
+              if ss.count(marker) != 1:
+                  raise SystemExit("VSync Settings insertion anchor missing")
+              ss = ss.replace(marker, marker + '\n        switch(R.id.vsync_enabled, prefs.vsyncEnabled) { prefs.vsyncEnabled = it }')
+          settings.write_text(ss, encoding="utf-8")
+
+          layout = root / "android/app/src/main/res/layout/activity_settings.xml"
+          xml = layout.read_text(encoding="utf-8")
+          if 'android:id="@+id/vsync_enabled"' not in xml:
+              marker = """                    <TextView
+                          style="@style/SettingHint"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:text="@string/prefer_60_hint" />"""
+              if xml.count(marker) != 1:
+                  raise SystemExit("VSync layout insertion anchor missing")
+              xml = xml.replace(marker, marker + """
+
+                      <androidx.appcompat.widget.SwitchCompat
+                          android:id="@+id/vsync_enabled"
+                          style="@style/SettingSwitch"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:text="@string/vsync_enabled" />
+
+                      <TextView
+                          style="@style/SettingHint"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:text="@string/vsync_enabled_hint" />""")
+          layout.write_text(xml, encoding="utf-8")
+
+          strings = root / "android/app/src/main/res/values/strings.xml"
+          st = strings.read_text(encoding="utf-8")
+          if '<string name="vsync_enabled">' not in st:
+              marker = '    <string name="prefer_60_hint">'
+              i = st.find(marker)
+              if i < 0:
+                  raise SystemExit("VSync strings insertion anchor missing")
+              st = st[:i] + '    <string name="vsync_enabled">Vulkan VSync</string>\n    <string name="vsync_enabled_hint">On: synchronize frames with the display. Off: use mailbox or immediate presentation when the GPU driver supports it; tearing or uneven pacing may occur.</string>\n' + st[i:]
+          st = st.replace("store.getInt(KEY_FPS_LIMIT, 60).coerceIn(30, 60)", "store.getInt(KEY_FPS_LIMIT, 60).coerceIn(30, 120)")
+          st = st.replace("30 to 60\n     * in steps of 5", "30 to 120\n     * in steps of 5")
+          st = st.replace("limits it to this many frames a second. Lower is cooler and longer-lasting. On a 60 Hz screen 30 gives the most even motion; 35 to 55 can judder.", "limits it to this many frames a second. 90/120 require a display mode at that refresh rate and enough GPU/CPU headroom; higher caps do not guarantee higher real FPS.")
+          strings.write_text(st, encoding="utf-8")
+
+          game = root / "android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
+          gs = game.read_text(encoding="utf-8")
+          gs = gs.replace('NativeBridge.nativeSetOption("PES17_FPS_LIMIT", fpsOverride?.takeIf { it.isNotEmpty() } ?: fpsLimit)',
+                          'NativeBridge.nativeSetOption("PES17_FPS_LIMIT", fpsOverride?.takeIf { it.isNotEmpty() } ?: fpsLimit)\n        NativeBridge.nativeSetOption("PES_FPS_LIMIT", fpsOverride?.takeIf { it.isNotEmpty() } ?: fpsLimit)\n        NativeBridge.nativeSetOption("PES_VSYNC", if (prefs.vsyncEnabled) "1" else "0")')
+          old_limit = """        val fpsLimit = when {
+                      prefs.frameGeneration -> "30"
+                      prefs.fpsLimit < 60 -> prefs.fpsLimit.toString()
+                      else -> ""
+                  }"""
+          new_limit = """        val fpsLimit = if (prefs.frameGeneration) "30" else prefs.fpsLimit.toString()"""
+          if old_limit in gs:
+              gs = gs.replace(old_limit, new_limit)
+          elif "val fpsLimit = if (prefs.frameGeneration) " not in gs:
+              raise SystemExit("GameActivity FPS cap source guard failed")
+          if 'NativeBridge.nativeSetOption("PES_VSYNC"' not in gs:
+              raise SystemExit("GameActivity VSync option was not wired")
+          game.write_text(gs, encoding="utf-8")
+
+          frame_rate = root / "runtime/frame_rate.h"
+          fr = frame_rate.read_text(encoding="utf-8")
+          old_limit = 'static const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES17_FPS_LIMIT", kConsole), 1000));'
+          new_limit = 'static const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES_FPS_LIMIT", env::Number("PES17_FPS_LIMIT", kConsole)), 1000));'
+          if old_limit in fr:
+              fr = fr.replace(old_limit, new_limit)
+          elif new_limit not in fr:
+              raise SystemExit("frame_rate.h FPS alias source guard failed")
+          frame_rate.write_text(fr, encoding="utf-8")
+
+          presenter = root / "runtime/gpu/vulkan/presenter.cpp"
+          p = presenter.read_text(encoding="utf-8")
+          old_mode = "        info.presentMode = VK_PRESENT_MODE_FIFO_KHR;      // always supported"
+          new_mode = """        // PES_VSYNC: FIFO is the safe default. When VSync is disabled, prefer
+                  // MAILBOX (no tearing, newest frame wins), then IMMEDIATE if the
+                  // driver exposes it. Never request a mode the surface did not advertise.
+                  uint32_t presentModeCount = 0;
+                  vkGetPhysicalDeviceSurfacePresentModesKHR(g.physical, g.surface, &presentModeCount, nullptr);
+                  std::vector<VkPresentModeKHR> presentModes(presentModeCount);
+                  if (presentModeCount)
+                      vkGetPhysicalDeviceSurfacePresentModesKHR(g.physical, g.surface, &presentModeCount, presentModes.data());
+                  const char* vsyncText = std::getenv("PES_VSYNC");
+                  if (!vsyncText || !*vsyncText) vsyncText = std::getenv("PES17_VSYNC");
+                  const bool vsync = !vsyncText || !*vsyncText || !(vsyncText[0] == '0' && vsyncText[1] == 0);
+                  info.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+                  if (!vsync)
+                  {
+                      if (std::find(presentModes.begin(), presentModes.end(), VK_PRESENT_MODE_MAILBOX_KHR) != presentModes.end())
+                          info.presentMode = VK_PRESENT_MODE_MAILBOX_KHR;
+                      else if (std::find(presentModes.begin(), presentModes.end(), VK_PRESENT_MODE_IMMEDIATE_KHR) != presentModes.end())
+                          info.presentMode = VK_PRESENT_MODE_IMMEDIATE_KHR;
+                  }
+                  LOGI("vulkan: present mode %d (VSync %s)", int(info.presentMode), vsync ? "on" : "off");"""
+          if old_mode in p:
+              p = p.replace(old_mode, new_mode)
+          elif 'PES_VSYNC: FIFO is the safe default.' not in p:
+              raise SystemExit("Vulkan present mode source guard failed")
+
+          old_display = """        if (hz >= 59.0 && hz <= 61.0)
+                  {
+                      g.nominalNs = g.periodNs;
+                      LOGI("vulkan: the display runs at %.4f Hz; the guest's blank follows it", hz);
+                  }
+                  else
+                      LOGI("vulkan: the display runs at %.3f Hz, not 60; the guest's blank keeps its own"
+                           " clock", hz);"""
+          new_display = """        if (hz >= 50.0 && hz <= 240.0)
+                  {
+                      // Display-clock feedback: adapt the guest blank to the
+                      // measured panel cadence, not only the console's 60 Hz.
+                      // This is KOX's native pacing path; VM GAMEDROID's stripped
+                      // UpdatePaceN symbol is a reference, not copied machine code.
+                      g.nominalNs = g.periodNs;
+                      LOGI("vulkan: display cadence %.4f Hz; guest pacing follows the panel", hz);
+                  }
+                  else
+                      LOGI("vulkan: display rate %.3f Hz is outside the pacing range; using the guest clock", hz);"""
+          if old_display in p:
+              p = p.replace(old_display, new_display)
+          elif "Display cadence %.4f Hz" not in p:
+              raise SystemExit("FollowTheDisplay source guard failed")
+          presenter.write_text(p, encoding="utf-8")
+
+          # Validate the generated source modifications before compiling.
+          checks = {
+              "FPS cap supports 30..120": "coerceIn(30, 120)" in ps and "bar(R.id.fps_limit, R.id.fps_limit_label, 18" in ss,
+              "VSync persisted and wired": "vsync_enabled" in ps and 'PES_VSYNC' in gs and 'android:id="@+id/vsync_enabled"' in xml,
+              "VSync present modes": "VK_PRESENT_MODE_MAILBOX_KHR" in p and "VK_PRESENT_MODE_IMMEDIATE_KHR" in p,
+              "display-paced feedback": "Display cadence %.4f Hz" in p,
+              "FPS env alias": 'env::Number("PES_FPS_LIMIT"' in fr,
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("KOX VM-reference frame pacing port verification failed")
+          print("VM GAMEDROID reference adapted to KOX source; no libmain*.so replacement.")
+          PY
+
       - name: Preflight embedded Python patch scripts
         shell: bash
         run: |
