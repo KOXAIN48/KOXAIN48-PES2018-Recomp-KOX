@@ -54,13 +54,13 @@ jobs:
 
           settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
           ss = settings.read_text(encoding="utf-8")
-          slider_pattern = r'bar[(]R[.]id[.]fps_limit, R[.]id[.]fps_limit_label, 6, [(]prefs[.]fpsLimit - 30[)] / 5,\s*[{] if [(]it == 6[)].*?[}] [{]\s*prefs[.]fpsLimit = 30 [+] it [*] 5; presetTouched[(][)]\s*[}]'
-          slider_replacement = """bar(R.id.fps_limit, R.id.fps_limit_label, 18, (prefs.fpsLimit - 30) / 5,
-                      { getString(R.string.fps_limit, 30 + it * 5) }) {
-                      prefs.fpsLimit = 30 + it * 5; presetTouched()
-                  }"""
-          ss, slider_count = re.subn(slider_pattern, lambda _: slider_replacement, ss, count=1, flags=re.S)
-          if slider_count != 1 and "bar(R.id.fps_limit, R.id.fps_limit_label, 18," not in ss:
+          ss, count_a = ss.replace("bar(R.id.fps_limit, R.id.fps_limit_label, 6,", "bar(R.id.fps_limit, R.id.fps_limit_label, 18,", 1), 0
+          old_label = "{ if (it == 6) getString(R.string.fps_limit_off) else getString(R.string.fps_limit, 30 + it * 5) }"
+          new_label = "{ getString(R.string.fps_limit, 30 + it * 5) }"
+          count_b = ss.count(old_label)
+          ss = ss.replace(old_label, new_label, 1)
+          if "bar(R.id.fps_limit, R.id.fps_limit_label, 18," not in ss or (count_a == 0 and count_b == 0):
+              raise SystemExit("FPS slider source guard failed")
               raise SystemExit(f"FPS slider source guard failed: {slider_count}")
               raise SystemExit(f"FPS slider source guard failed: {slider_count}")
           if "switch(R.id.vsync_enabled, prefs.vsyncEnabled)" not in ss:
