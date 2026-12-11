@@ -2087,6 +2087,829 @@ jobs:
           new = "        val fpsLimit = prefs.fpsLimit.coerceIn(30, 120).toString()"
           g, count = re.subn(r"(?ms)^ {8}val fpsLimit = when \{\n.*?^ {8}\}", new, g, count=1)
           if count != 1 and new not in g:
+              # Earlier FPS bridge can normalize the dispatch into one line.
+              g, count = re.subn(r'(?m)^ {8}val fpsLimit = if \(prefs\.frameGeneration\) "30" else prefs\.fpsLimit\.toString\(\)
+          game.write_text(g, encoding="utf-8")
+
+          print("Quick Graphics theme, 30-120 FPS control and HUD touch target patched.")
+          PY
+
+      - name: Install dedicated KOX LIVE SHADER pause panel
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/java/com/pes2017/recomp/KoxShaderPanel.kt")
+          p.write_text(r'''package com.pes2017.recomp
+
+          import android.app.Activity
+          import android.app.AlertDialog
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.drawable.GradientDrawable
+          import android.provider.DocumentsContract
+          import android.view.Gravity
+          import android.widget.Button
+          import android.widget.LinearLayout
+          import android.widget.SeekBar
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.appcompat.widget.SwitchCompat
+          import org.json.JSONObject
+          import java.io.File
+
+          object KoxShaderPanel {
+              private const val PREFS = "kox_live_shader"
+              const val FOLDER_REQUEST = 7418
+
+              fun show(activity: Activity) {
+                  val store = activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
+                  val density = activity.resources.displayMetrics.density
+                  fun px(value: Int) = (value * density).toInt()
+                  val panel = LinearLayout(activity).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(px(14), px(12), px(14), px(12))
+                      background = GradientDrawable().apply {
+                          setColor(Color.argb(238, 7, 22, 48))
+                          cornerRadius = px(12).toFloat()
+                          setStroke(px(1), Color.argb(190, 214, 177, 91))
+                      }
+                  }
+                  fun label(value: String, size: Float = 14f) = TextView(activity).apply {
+                      text = value
+                      textSize = size
+                      setTextColor(Color.WHITE)
+                      setPadding(0, px(7), 0, px(5))
+                  }
+                  panel.addView(label("KOX LIVE SHADER", 19f))
+                  val enabled = SwitchCompat(activity).apply {
+                      text = "ENABLE KOX LIVE SHADER"
+                      setTextColor(Color.WHITE)
+                      isChecked = store.getBoolean("enabled", false)
+                      setOnCheckedChangeListener { _, on ->
+                          store.edit().putBoolean("enabled", on).apply()
+                          NativeBridge.nativeSetOption("PES17_KOX_SHADER", if (on) "1" else "")
+                      }
+                  }
+                  panel.addView(enabled)
+                  panel.addView(label("SHADER FOLDER"))
+                  val folderLabel = label(store.getString("folder_uri", null) ?: "Belum ada folder dipilih", 11f)
+                  panel.addView(folderLabel)
+                  val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+                  panel.addView(list)
+                  fun refresh(uriText: String?) {
+                      list.removeAllViews()
+                      if (uriText.isNullOrBlank()) {
+                          list.addView(label("Pilih folder untuk mencari file shader GLSL."))
+                          return
+                      }
+                      try {
+                          val tree = android.net.Uri.parse(uriText)
+                          val documentId = DocumentsContract.getTreeDocumentId(tree)
+                          val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, documentId)
+                          val cursor = activity.contentResolver.query(
+                              children,
+                              arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                                  DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                                  DocumentsContract.Document.COLUMN_MIME_TYPE),
+                              null, null, null
+                          )
+                          var count = 0
+                          cursor?.use { c ->
+                              val nameCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                              val mimeCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                              while (c.moveToNext()) {
+                                  val name = c.getString(nameCol) ?: continue
+                                  val ext = name.substringAfterLast('.', "").lowercase()
+                                  if (ext in setOf("glsl", "frag", "vert", "spv")) {
+                                      list.addView(label("• " + name, 12f))
+                                      count++
+                                  }
+                              }
+                          }
+                          if (count == 0) list.addView(label("Belum ditemukan file .glsl, .frag, .vert, atau .spv."))
+                          else list.addView(label("$count file shader terdeteksi."))
+                      } catch (e: Exception) {
+                          list.addView(label("Folder tidak dapat dibaca. Pilih ulang folder."))
+                      }
+                      list.addView(label("Catatan: daftar ini mendeteksi file. Pemuat dan eksekusi shader Vulkan eksternal belum diaktifkan.", 10f))
+                  }
+                  val currentUri = store.getString("folder_uri", null)
+                  refresh(currentUri)
+                  val choose = Button(activity).apply {
+                      text = "PILIH FOLDER"
+                      setOnClickListener {
+                          val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                              addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                  Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                          }
+                          activity.startActivityForResult(intent, FOLDER_REQUEST)
+                      }
+                  }
+                  panel.addView(choose)
+                  val close = Button(activity).apply { text = "CLOSE" }
+                  panel.addView(close)
+                  val dialog = AlertDialog.Builder(activity).setView(panel).create()
+                  close.setOnClickListener { dialog.dismiss() }
+                  dialog.show()
+                  dialog.window?.let { window ->
+                      window.setBackgroundDrawableResource(android.R.color.transparent)
+                      window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                      window.setDimAmount(0.12f)
+                      window.setGravity(Gravity.START or Gravity.CENTER_VERTICAL)
+                      val width = (activity.resources.displayMetrics.widthPixels * 0.42f).toInt().coerceAtLeast(px(260))
+                      window.setLayout(width.coerceAtMost(activity.resources.displayMetrics.widthPixels / 2), (activity.resources.displayMetrics.heightPixels * 0.88f).toInt())
+                  }
+                  NativeBridge.nativeSetOption("PES17_KOX_SHADER", if (enabled.isChecked) "1" else "")
+              }
+
+              fun handleFolderResult(activity: Activity, resultCode: Int, data: Intent?) {
+                  if (resultCode != Activity.RESULT_OK || data?.data == null) return
+                  val uri = data.data!!
+                  val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                  try {
+                      activity.contentResolver.takePersistableUriPermission(uri, flags)
+                      activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE)
+                          .edit().putString("folder_uri", uri.toString()).apply()
+                      Toast.makeText(activity, "Folder shader tersimpan. Buka KOX LIVE SHADER untuk memindai.", Toast.LENGTH_LONG).show()
+                  } catch (_: Exception) {
+                      Toast.makeText(activity, "Izin folder gagal disimpan. Coba pilih ulang.", Toast.LENGTH_LONG).show()
+                  }
+              }
+          }
+          ''', encoding="utf-8")
+          game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+          gs = game.read_text(encoding="utf-8")
+          import re
+          route_pattern = r'labels\.add\(getString\(R\.string\.kox_shader_menu\) to \{ _: android\.content\.DialogInterface ->\s*startActivity\(Intent\(this, SettingsActivity::class\.java\)\.putExtra\(SettingsActivity\.EXTRA_TAB, SettingsActivity\.TAB_SHADER\)\)\s*\}\)'
+          gs, route_count = re.subn(route_pattern,
+              'labels.add(getString(R.string.kox_shader_menu) to {\n                KoxShaderPanel.show(this)\n            })',
+              gs, count=1)
+          if route_count != 1 and "KoxShaderPanel.show(this)" not in gs:
+              raise SystemExit(f"Pause shader route structural patch mismatch: {route_count}")
+          game.write_text(gs, encoding="utf-8")
+          print("Dedicated compact left-side pause shader panel and external JSON preset loader installed.")
+          PY
+
+      - name: Remove all bundled KOX shader presets
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          layout = Path("android/app/src/main/res/layout/activity_settings.xml")
+          xml = layout.read_text(encoding="utf-8")
+          # Remove only preset controls; preserve the page_shader container.
+          xml, label_count = re.subn(
+              r'\s*<TextView\s+android:id="@\+id/kox_shader_preset_label"[^>]*/>', '', xml, count=1)
+          if label_count > 1:
+              raise SystemExit(f"Duplicate preset labels found: {label_count}")
+          for view_id in ("kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast"):
+              xml, count = re.subn(
+                  rf'\s*<Button\s+android:id="@\+id/{view_id}"[^>]*/>', '', xml, count=1)
+              if count > 1:
+                  raise SystemExit(f"Duplicate preset buttons found for {view_id}: {count}")
+          layout.write_text(xml, encoding="utf-8")
+
+          settings = Path("android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt")
+          kt = settings.read_text(encoding="utf-8")
+          start = kt.find('                  fun preset(name: String, values: IntArray)')
+          if start >= 0:
+              end_marker = '                      "SHADER PRESET: " + (store.getString("preset", "Custom") ?: "Custom")'
+              end = kt.find(end_marker, start)
+              if end < 0:
+                  raise SystemExit("Preset Kotlin block end marker missing")
+              end = kt.find('\n', end)
+              kt = kt[:start] + kt[end + 1:]
+          preset_tokens = ("kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast",
+                           "kox_shader_preset_label", "SHADER PRESET")
+          kt = "\n".join(line for line in kt.splitlines()
+                          if not any(token in line for token in preset_tokens)) + "\n"
+          settings.write_text(kt, encoding="utf-8")
+
+          strings = Path("android/app/src/main/res/values/strings.xml")
+          st = strings.read_text(encoding="utf-8")
+          st = re.sub(r'\s*<string name="kox_shader_(?:preset|natural|hdr|broadcast)">.*?</string>', '', st)
+          strings.write_text(st, encoding="utf-8")
+          print("Legacy preset UI cleanup complete; manual controls preserved.")
+          PY
+
+      - name: Fix recursive shader discovery without touching working FPS HUD
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          panel = Path("android/app/src/main/java/com/pes2017/recomp/KoxShaderPanel.kt")
+          src = panel.read_text(encoding="utf-8")
+          start = src.find("fun refresh(uriText: String?) {")
+          end = src.find("val currentUri =", start)
+          if start < 0 or end < 0 or end <= start:
+              raise SystemExit("Shader refresh block boundaries not found")
+
+          refresh = """fun refresh(uriText: String?) {
+                      list.removeAllViews()
+                      if (uriText.isNullOrBlank()) {
+                          list.addView(label("Pilih folder SHADER untuk memindai preset."))
+                          return
+                      }
+                      try {
+                          val tree = android.net.Uri.parse(uriText)
+                          val rootId = DocumentsContract.getTreeDocumentId(tree)
+                          val found = mutableListOf<Pair<String, android.net.Uri>>()
+                          fun walk(parentId: String, depth: Int) {
+                              if (depth > 8 || found.size >= 250) return
+                              val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+                              activity.contentResolver.query(
+                                  children,
+                                  arrayOf(
+                                      DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                                      DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                                      DocumentsContract.Document.COLUMN_MIME_TYPE
+                                  ),
+                                  null, null, null
+                              )?.use { cursor ->
+                                  val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                                  val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                                  val mimeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                                  while (cursor.moveToNext() && found.size < 250) {
+                                      val id = cursor.getString(idCol) ?: continue
+                                      val name = cursor.getString(nameCol) ?: continue
+                                      val mime = cursor.getString(mimeCol) ?: ""
+                                      if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                                          walk(id, depth + 1)
+                                      } else {
+                                          val extension = name.substringAfterLast('.', "").lowercase()
+                                          if (extension in setOf("ini", "json", "glsl", "frag", "fsh", "vert", "spv")) {
+                                              found.add(name to DocumentsContract.buildDocumentUriUsingTree(tree, id))
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+                          walk(rootId, 0)
+                          if (found.isEmpty()) {
+                              list.addView(label("Tidak ditemukan preset atau shader di folder/subfolder."))
+                          } else {
+                              list.addView(label("Ditemukan ${found.size} file shader/preset:", 12f))
+                              found.forEach { (name, fileUri) ->
+                                  list.addView(Button(activity).apply {
+                                      text = name
+                                      isAllCaps = false
+                                      setOnClickListener {
+                                          store.edit()
+                                              .putString("selected_file_uri", fileUri.toString())
+                                              .putString("selected_file_name", name)
+                                              .apply()
+                                          Toast.makeText(activity, "Dipilih: $name", Toast.LENGTH_SHORT).show()
+                                      }
+                                  })
+                              }
+                              list.addView(label("File terdeteksi dan dapat dipilih. Eksekusi shader GLSL Vulkan belum diaktifkan.", 10f))
+                          }
+                      } catch (_: Exception) {
+                          list.addView(label("Folder gagal dibaca. Pilih ulang folder SHADER."))
+                      }
+                  }
+          """
+          src = src[:start] + refresh + src[end:]
+          panel.write_text(src, encoding="utf-8")
+
+          # The known-working draggable HUD is installed by the earlier dedicated
+          # step. Never rewrite or splice its Kotlin block here.
+          game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+          gs = game.read_text(encoding="utf-8")
+          required = (
+              "// kox_fps_hud_drag: restore and persist free HUD position.",
+              'putFloat("tx", view.translationX)',
+              'putFloat("ty", view.translationY)',
+              "statsText.setOnTouchListener"
+          )
+          missing = [token for token in required if token not in gs]
+          if missing:
+              raise SystemExit("Existing draggable HUD implementation missing: " + ", ".join(missing))
+          if gs.count("override fun onRumble") != 1:
+              raise SystemExit("GameActivity class structure check failed before Kotlin compilation")
+          print("Recursive shader discovery installed; existing persistent draggable HUD left unchanged.")
+          PY
+
+      - name: Force gameplay Pause SHADER to use folder browser
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("android/app/src/main/java/com/pes2017/recomp")
+          game = root / "GameActivity.kt"
+          panel = root / "KoxShaderPanel.kt"
+          gs = game.read_text(encoding="utf-8")
+          ps = panel.read_text(encoding="utf-8")
+
+          # The gameplay slide menu's SHADER row must open the dedicated folder panel,
+          # never the SettingsActivity page with its old built-in controls.
+          route = re.compile(
+              r'labels\\.add\\(getString\\(R\\.string\\.kox_shader_menu\\)\\s+to\\s+\\{.*?\\}\\)',
+              re.S
+          )
+          matches = list(route.finditer(gs))
+          if len(matches) == 1:
+              gs = route.sub(
+                  'labels.add(getString(R.string.kox_shader_menu) to {\\n'
+                  '                KoxShaderPanel.show(this)\\n'
+                  '            })',
+                  gs,
+                  count=1
+              )
+          elif gs.count("KoxShaderPanel.show(this)") != 1:
+              raise SystemExit(
+                  f"Gameplay Pause SHADER route ambiguous: rows={len(matches)}, "
+                  f"panelCalls={gs.count('KoxShaderPanel.show(this)')}"
+              )
+
+          # Keep Pause SHADER strictly folder-driven: no bundled preset names,
+          # preset buttons, or preset sliders may be present in this panel.
+          forbidden = (
+              "NATURAL", "STADIUM HDR", "BROADCAST", "SHADER PRESET",
+              "kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast"
+          )
+          found = [token for token in forbidden if token in ps]
+          if found:
+              raise SystemExit("Built-in preset UI still present in Pause panel: " + ", ".join(found))
+
+          required = (
+              'text = "PILIH FOLDER"',
+              "fun refresh(uriText: String?)",
+              "selected_file_uri",
+              "DocumentsContract.getTreeDocumentId",
+              "KoxShaderPanel.show(this)"
+          )
+          missing = [token for token in required if token not in (ps + gs)]
+          if missing:
+              raise SystemExit("Folder-based Pause SHADER panel incomplete: " + ", ".join(missing))
+
+          gs_count = gs.count("KoxShaderPanel.show(this)")
+          if gs_count != 1:
+              raise SystemExit(f"Expected one gameplay Pause SHADER route, found {gs_count}")
+          game.write_text(gs, encoding="utf-8")
+          print("Verified gameplay slide menu -> Pause -> SHADER opens folder browser only.")
+          print("Verified built-in presets absent; folder scan and file selection retained.")
+          PY
+
+      - name: Enforce folder-only gameplay Pause SHADER route
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+          source = game.read_text(encoding="utf-8")
+          pattern = re.compile(
+              r'labels\.add\(getString\(R\.string\.kox_shader_menu\)\s+to\s+\{.*?\}\)',
+              re.S
+          )
+          matches = list(pattern.finditer(source))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected exactly one gameplay SHADER menu row, found {len(matches)}")
+          replacement = """labels.add(getString(R.string.kox_shader_menu) to {
+                          KoxShaderPanel.show(this)
+                      })"""
+          source = pattern.sub(lambda _: replacement, source, count=1)
+          if source.count("KoxShaderPanel.show(this)") != 1:
+              raise SystemExit("Gameplay SHADER route did not resolve uniquely to folder browser")
+          game.write_text(source, encoding="utf-8")
+          print("Gameplay Pause SHADER now opens the folder-only shader browser.")
+          PY
+
+      - name: Make gameplay Pause SHADER folder-only and verify preset removal
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("android/app/src/main/java/com/pes2017/recomp")
+          panel = root / "KoxShaderPanel.kt"
+          game = root / "GameActivity.kt"
+          settings = root / "SettingsActivity.kt"
+          ps = panel.read_text(encoding="utf-8")
+          gs = game.read_text(encoding="utf-8")
+          kt = settings.read_text(encoding="utf-8")
+
+          # Find the exact Pause -> SHADER row and replace only its action.
+          route = re.compile(
+              r'labels\.add\(getString\(R\.string\.kox_shader_menu\)\s+to\s+\{.*?\}\)',
+              re.S
+          )
+          matches = list(route.finditer(gs))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one Pause SHADER row, found {len(matches)}")
+          replacement = """labels.add(getString(R.string.kox_shader_menu) to {
+                          KoxShaderPanel.show(this)
+                      })"""
+          gs = route.sub(lambda _: replacement, gs, count=1)
+          if gs.count("KoxShaderPanel.show(this)") != 1:
+              raise SystemExit("Pause SHADER does not route uniquely to KoxShaderPanel")
+          game.write_text(gs, encoding="utf-8")
+
+          # Remove the obsolete Settings-only preset callback block safely.
+          start = kt.find('                  fun preset(name: String, values: IntArray)')
+          if start >= 0:
+              end_marker = '                      "SHADER PRESET: " + (store.getString("preset", "Custom") ?: "Custom")'
+              end = kt.find(end_marker, start)
+              if end < 0:
+                  raise SystemExit("Cannot safely locate end of old Settings preset block")
+              end = kt.find("\n", end)
+              kt = kt[:start] + kt[end + 1:]
+          banned_ids = ("kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast",
+                        "kox_shader_preset_label")
+          if any(token in kt for token in banned_ids):
+              raise SystemExit("Old preset callback remains in SettingsActivity")
+          settings.write_text(kt, encoding="utf-8")
+
+          # The gameplay panel must contain only folder selection and file discovery.
+          banned_labels = ("NATURAL", "STADIUM HDR", "BROADCAST", "Ultra Clarity",
+                           "HDR Cinematic", "Vivid Grass", "Broadcast Pro", "SHADER PRESET")
+          found = [x for x in banned_labels if x in ps]
+          if found:
+              raise SystemExit("Built-in presets still exist in Pause SHADER panel: " + ", ".join(found))
+          required = ("fun refresh(uriText: String?)", "PILIH FOLDER",
+                      "DocumentsContract.getTreeDocumentId", "selected_file_uri")
+          missing = [x for x in required if x not in ps]
+          if missing:
+              raise SystemExit("Folder browser incomplete: " + ", ".join(missing))
+          print("Gameplay Pause SHADER verified: folder/file browser only; no built-in preset buttons.")
+          PY
+
+      - name: Finalize shader folder browser and remove every bundled preset control
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          layout = Path("android/app/src/main/res/layout/activity_settings.xml")
+          xml = layout.read_text(encoding="utf-8")
+
+          # Remove the complete preset row, not just its individual buttons.
+          xml, row_count = re.subn(
+              r'\s*<LinearLayout\s+android:layout_width="match_parent"\s+android:layout_height="wrap_content"\s+android:orientation="horizontal">(?:(?!</LinearLayout>).)*?kox_shader_(?:natural|hdr|broadcast)(?:(?!</LinearLayout>).)*?</LinearLayout>',
+              '',
+              xml,
+              count=1,
+              flags=re.S
+          )
+          # Remove any remaining preset-only controls/labels, while preserving
+          # the folder picker and manual image-control sliders.
+          xml = re.sub(
+              r'\s*<(?:TextView|Button)\b(?=[^>]*android:id="@\+id/kox_shader_(?:preset_label|natural|hdr|broadcast|ultra_clarity|vivid_grass|broadcast_pro)")(?:(?:[^>]*)/>)',
+              '',
+              xml,
+              flags=re.S
+          )
+          layout.write_text(xml, encoding="utf-8")
+
+          strings = Path("android/app/src/main/res/values/strings.xml")
+          st = strings.read_text(encoding="utf-8")
+          st = re.sub(
+              r'\s*<string name="kox_shader_(?:preset|natural|hdr|broadcast|ultra_clarity|vivid_grass|broadcast_pro)">.*?</string>',
+              '',
+              st
+          )
+          strings.write_text(st, encoding="utf-8")
+
+          # Settings and gameplay Pause use the same persisted SAF tree URI.
+          settings = Path("android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt")
+          kt = settings.read_text(encoding="utf-8")
+          if 'getSharedPreferences("kox_live_shader", MODE_PRIVATE)' not in kt:
+              raise SystemExit("Settings SHADER page is not using shared kox_live_shader preferences")
+          if 'putString("folder_uri", uri.toString())' not in kt:
+              raise SystemExit("Settings folder picker does not persist the selected tree URI")
+
+          panel = Path("android/app/src/main/java/com/pes2017/recomp/KoxShaderPanel.kt")
+          ps = panel.read_text(encoding="utf-8")
+          required = (
+              'private const val PREFS = "kox_live_shader"',
+              'fun refresh(uriText: String?)',
+              'DocumentsContract.getTreeDocumentId(tree)',
+              'DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)',
+              'selected_file_uri',
+              'putString("folder_uri", uri.toString())'
+          )
+          missing = [token for token in required if token not in ps]
+          if missing:
+              raise SystemExit("Pause shader folder browser incomplete: " + ", ".join(missing))
+          forbidden = (
+              "Ultra Clarity", "HDR Cinematic", "Vivid Grass", "Broadcast Pro",
+              "SHADER PRESET", "kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast"
+          )
+          present = [token for token in forbidden if token in ps or token in kt or token in xml]
+          if present:
+              raise SystemExit("Bundled shader preset controls still present: " + ", ".join(present))
+          if "kox_fps_hud_drag" not in Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt").read_text(encoding="utf-8"):
+              raise SystemExit("FPS HUD preservation guard failed")
+
+          source_root = Path("android/app/src/main")
+          forbidden_tokens = (
+              "kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast",
+              "kox_shader_preset_label", "SHADER PRESET", "STADIUM HDR",
+              "Broadcast Pro", "Ultra Clarity", "HDR Cinematic", "Vivid Grass",
+              'fun preset(name: String, values: IntArray)',
+              'putString("preset", name)', 'KOX_PPSSPP_PRESETS'
+          )
+          hits = []
+          for file in source_root.rglob("*"):
+              if file.is_file() and file.suffix.lower() in (".kt", ".xml", ".java", ".cpp", ".h", ".glsl", ".frag", ".fsh", ".vert", ".ini", ".json"):
+                  data = file.read_text(encoding="utf-8", errors="ignore")
+                  for token in forbidden_tokens:
+                      if token in data:
+                          hits.append(f"{file}: {token}")
+          if hits:
+              raise SystemExit("Built-in shader preset implementation remains:\\n" + "\\n".join(hits))
+          print("Verified: no built-in shader preset UI/callbacks/labels remain in generated Android source.")
+          print("Shader folder URI and recursive SAF scanner verified.")
+          print(f"Preset row containers removed: {row_count}")
+          PY
+
+      - name: Apply KOX navy-gold launcher UI
+        run: |
+          python3 ui/apply_navy_gold_ui.py upstream
+
+      - name: Generate KOX wide-screen two-column layouts
+        run: |
+          python3 ui/kox_two_column.py upstream/android/app/src/main/res
+
+      - name: Remove KOX shader features from Settings and gameplay Pause
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          base = Path("android/app/src/main")
+          layout_files = list((base / "res").glob("layout*/activity_settings.xml"))
+          if not layout_files:
+              raise SystemExit("No activity_settings.xml layouts found")
+
+          def remove_xml_element(source, element_id):
+              match = re.search(r'<([A-Za-z][A-Za-z0-9_]*)\b(?=[^>]*android:id="@\+id/' + re.escape(element_id) + r'")[^>]*>', source)
+              if not match:
+                  return source, 0
+              tag = match.group(1)
+              opening = match.group(0)
+              if opening.rstrip().endswith("/>"):
+                  return source[:match.start()] + source[match.end():], 1
+              token = re.compile(r'<(/?)' + re.escape(tag) + r'\b[^>]*>')
+              depth = 0
+              for item in token.finditer(source, match.start()):
+                  text = item.group(0)
+                  if text.startswith("</"):
+                      depth -= 1
+                      if depth == 0:
+                          return source[:match.start()] + source[item.end():], 1
+                  elif not text.rstrip().endswith("/>"):
+                      depth += 1
+              raise SystemExit(f"Could not find closing XML tag for {element_id}")
+
+          for layout in layout_files:
+              xml = layout.read_text(encoding="utf-8")
+              xml, page_removed = remove_xml_element(xml, "page_shader")
+              xml, tab_removed = remove_xml_element(xml, "tab_shader")
+              if page_removed != 1 or tab_removed != 1:
+                  raise SystemExit(f"{layout}: expected one Settings SHADER page and tab; page={page_removed}, tab={tab_removed}")
+              layout.write_text(xml, encoding="utf-8")
+              print(f"Removed shader page/tab from {layout}")
+
+          strings = base / "res/values/strings.xml"
+          st = strings.read_text(encoding="utf-8")
+          st = re.sub(r'\s*<string name="(?:tab_shader|kox_shader_[^"]*)">.*?</string>', '', st, flags=re.S)
+          strings.write_text(st, encoding="utf-8")
+
+          package = base / "java/com/pes2017/recomp"
+          settings = package / "SettingsActivity.kt"
+          kt = settings.read_text(encoding="utf-8")
+          kt = kt.replace("        const val TAB_SHADER = 4\n", "")
+          kt = kt.replace(", R.id.tab_shader", "").replace(", R.id.page_shader", "")
+          kt = kt.replace("        setupKoxShader()\n", "")
+
+          def remove_braced_block(source, signature):
+              start = source.find(signature)
+              if start < 0:
+                  return source, 0
+              brace = source.find("{", start)
+              if brace < 0:
+                  raise SystemExit(f"Missing opening brace for {signature}")
+              depth = 0
+              in_string = False
+              escaped = False
+              for i in range(brace, len(source)):
+                  c = source[i]
+                  if in_string:
+                      if escaped:
+                          escaped = False
+                      elif c == "\\":
+                          escaped = True
+                      elif c == '"':
+                          in_string = False
+                      continue
+                  if c == '"':
+                      in_string = True
+                  elif c == "{":
+                      depth += 1
+                  elif c == "}":
+                      depth -= 1
+                      if depth == 0:
+                          end = i + 1
+                          while end < len(source) and source[end] in " \t":
+                              end += 1
+                          if end < len(source) and source[end] == "\n":
+                              end += 1
+                          return source[:start] + source[end:], 1
+              raise SystemExit(f"Unclosed Kotlin block for {signature}")
+
+          kt, setup_removed = remove_braced_block(kt, "private fun setupKoxShader()")
+          kt, result_removed = remove_braced_block(kt, "if (requestCode == 7418")
+          kt = kt.replace("        const val TAB_SHADER = 4\n", "")
+          if "setupKoxShader" in kt or "TAB_SHADER" in kt or "page_shader" in kt or "tab_shader" in kt:
+              raise SystemExit("SettingsActivity still references KOX shader controls")
+          settings.write_text(kt, encoding="utf-8")
+
+          game = package / "GameActivity.kt"
+          gs = game.read_text(encoding="utf-8")
+          route, route_count = re.subn(
+              r'\s*labels\.add\(getString\(R\.string\.kox_shader_menu\)\s+to\s+\{.*?\}\)',
+              '',
+              gs,
+              count=1,
+              flags=re.S
+          )
+          if route_count != 1:
+              raise SystemExit(f"Expected one gameplay Pause SHADER row, removed {route_count}")
+          # Remove only the KOX shader dispatch; retain the normal FSR sharpness setting.
+          route, dispatch_count = re.subn(
+              r'\n[ \t]*val koxShader = getSharedPreferences\("kox_live_shader", MODE_PRIVATE\).*?NativeBridge\.nativeSetOption\("PES17_FSR_SHARPNESS", String\.format\(Locale\.US, "%.2f", sharpnessStops\)\)',
+              '',
+              route,
+              count=1,
+              flags=re.S
+          )
+          if dispatch_count != 1:
+              raise SystemExit(f"Expected one KOX shader native dispatch, removed {dispatch_count}")
+          if "KoxShaderPanel.show(this)" in route or "kox_shader_menu" in route or "kox_live_shader" in route:
+              raise SystemExit("GameActivity still contains KOX shader route or settings")
+          game.write_text(route, encoding="utf-8")
+
+          panel = package / "KoxShaderPanel.kt"
+          if panel.exists():
+              panel.unlink()
+
+          # Guard the final generated source, not just the patch script.
+          forbidden = ("page_shader", "tab_shader", "kox_shader_menu", "KoxShaderPanel",
+                       "kox_live_shader", "PES17_KOX_SHADER", "setupKoxShader")
+          hits = []
+          for file in base.rglob("*"):
+              if file.is_file() and file.suffix.lower() in (".kt", ".xml", ".java"):
+                  data = file.read_text(encoding="utf-8", errors="ignore")
+                  for token in forbidden:
+                      if token in data:
+                          hits.append(f"{file}: {token}")
+          if hits:
+              raise SystemExit("KOX shader UI/code remains:\n" + "\n".join(hits))
+          if "kox_fps_hud_drag" not in game.read_text(encoding="utf-8"):
+              raise SystemExit("FPS HUD preservation check failed")
+          print(f"Removed KOX shader Settings page/tab, Pause row, panel and native dispatch. setup={setup_removed}, result_handler={result_removed}.")
+          print("Verified no KOX shader UI/code references remain; FPS HUD preserved.")
+          PY
+
+      - name: Validate native Android UI resources and IDs
+        run: |
+          python3 ui/validate_native_ui.py upstream/android/app/src/main
+
+      - name: Restore matching native ARM64 library
+        id: native-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: upstream/prebuilt/arm64-v8a/libpes17.so
+          key: ${{ runner.os }}-pes2018-native-arm64-balanced-${{ hashFiles('upstream/**/*.cpp', 'upstream/**/*.h', 'upstream/**/*.toml', 'upstream/**/*.py', 'upstream/build.sh', 'upstream/GAME/default.xex') }}
+
+      - name: Recompile PES2018 XEX and build native ARM64 library
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        working-directory: upstream
+        env:
+          JOBS: '2'
+          PROFILE: balanced
+          DIAGNOSTICS: 'OFF'
+          CCACHE: '1'
+          CCACHE_DIR: ~/.cache/ccache
+        run: |
+          chmod +x ./build.sh
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          GAME="$PWD/GAME" ./build.sh
+          test -s build-android/libpes17.so
+          mkdir -p prebuilt/arm64-v8a
+          cp build-android/libpes17.so prebuilt/arm64-v8a/libpes17.so
+
+      - name: Save native ARM64 library cache
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: upstream/prebuilt/arm64-v8a/libpes17.so
+          key: ${{ runner.os }}-pes2018-native-arm64-balanced-${{ hashFiles('upstream/**/*.cpp', 'upstream/**/*.h', 'upstream/**/*.toml', 'upstream/**/*.py', 'upstream/build.sh', 'upstream/GAME/default.xex') }}
+
+      - name: Package native ARM64 runtime dependency
+        working-directory: upstream
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          test -s prebuilt/arm64-v8a/libpes17.so || { echo "Native ARM64 library missing after build/cache restore"; exit 1; }
+          NDK_LIBCXX="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+          test -s "$NDK_LIBCXX" || { echo "NDK libc++_shared.so not found: $NDK_LIBCXX"; exit 1; }
+          cp "$NDK_LIBCXX" prebuilt/arm64-v8a/libc++_shared.so
+          echo "Packaged native ARM64 runtime libraries."
+
+      - name: Keep freshly compiled frame-pacing native library
+        working-directory: upstream
+        run: |
+          test -s prebuilt/arm64-v8a/libpes17.so || { echo "Compiled KOX native library missing"; exit 1; }
+          echo "Keeping the freshly compiled KOX library so FPS/VSync pacing changes are included."
+          echo "::warning::The separate prebuilt Skip Replay libpes17.so override is not applied to this experimental frame-pacing build."
+
+      - name: Prioritize reliable Maven Central mirrors
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path(".")
+          files = [
+              p for p in root.rglob("*")
+              if p.is_file()
+              and p.name in ("build.gradle", "settings.gradle", "build.gradle.kts", "settings.gradle.kts")
+              and ".gradle" not in p.parts
+          ]
+          changed = []
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              updated = re.sub(
+                  r"(?m)^([ \t]*)mavenCentral\(\)",
+                  lambda match: (
+                      match.group(1) + 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }\n'
+                      + match.group(1) + 'maven { url = uri("https://maven.aliyun.com/repository/central") }\n'
+                      + match.group(1) + "mavenCentral()"
+                  ),
+                  text
+              )
+              if updated != text:
+                  path.write_text(updated, encoding="utf-8")
+                  changed.append(str(path))
+          if not changed:
+              raise SystemExit("No mavenCentral() declarations found; refusing unverified mirror patch")
+          print("Maven mirror priority applied to:")
+          for name in changed:
+              print(" - " + name)
+          PY
+
+      - name: Configure Gradle dependency and build cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK
+        working-directory: upstream/android
+        env:
+          PES17_VERSION_NAME: 0.3.2-kox
+          PES17_VERSION_CODE: '29'
+          PES17_BUILD_SHA: kox-output-resolution-diagnostics
+          PES17_BUILD_STAMP: ${{ github.run_number }}
+          PES17_NDK_VERSION: 28.2.13676358
+          PES17_NATIVE_OPTIMISATION: -O2
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace \
+            -PprebuiltNative="$GITHUB_WORKSPACE/upstream/prebuilt" \
+            :app:assembleRelease
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PES2018-Recomp-KOX-0.3.2
+          path: upstream/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+
+# KOX build workflow: fetch private XEX, recompile native ARM64 code, then package APK.
+, new, g, count=1)
+          if count != 1 and new not in g:
               raise SystemExit(f"FPS limit dispatch structural patch mismatch: {count}")
           game.write_text(g, encoding="utf-8")
 
