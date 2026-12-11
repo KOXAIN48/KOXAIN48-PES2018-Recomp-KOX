@@ -700,8 +700,18 @@ jobs:
       - name: Install host build tools and Android components
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang cmake ninja-build git
+          sudo apt-get install -y build-essential clang cmake ninja-build git ccache
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          ccache --set-config=max_size=5G
+          ccache --show-config
+
+      - name: Restore native compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-ccache-ndk28-balanced-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-ccache-ndk28-balanced-
 
       - name: Download private PES2018 XEX release asset
         env:
@@ -2351,6 +2361,8 @@ jobs:
           JOBS: '2'
           PROFILE: balanced
           DIAGNOSTICS: 'OFF'
+          CCACHE: '1'
+          CCACHE_DIR: ~/.cache/ccache
         run: |
           chmod +x ./build.sh
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
@@ -2412,6 +2424,9 @@ jobs:
           for name in changed:
               print(" - " + name)
           PY
+
+      - name: Configure Gradle dependency and build cache
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build release APK
         working-directory: upstream/android
