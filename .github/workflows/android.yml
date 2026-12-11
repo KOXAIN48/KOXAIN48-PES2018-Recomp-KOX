@@ -889,9 +889,15 @@ jobs:
           ss = settings.read_text()
           ss, n_bar = re.subn(r'bar\(R\.id\.fps_limit, R\.id\.fps_limit_label, 6,', 'bar(R.id.fps_limit, R.id.fps_limit_label, 18,', ss)
           old_label = '{ if (it == 6) getString(R.string.fps_limit_off) else getString(R.string.fps_limit, 30 + it * 5) }'
-          if n_bar != 1 or ss.count(old_label) != 1:
-              raise SystemExit("Frame Limit slider patch guard failed")
-          ss = ss.replace(old_label, '{ getString(R.string.fps_limit, 30 + it * 5) }')
+          new_label = '{ getString(R.string.fps_limit, 30 + it * 5) }'
+          # The earlier FPS/VSync step may already have widened this slider
+          # and removed the old "Off" label. Accept that completed state.
+          if n_bar == 1 and ss.count(old_label) == 1:
+              ss = ss.replace(old_label, new_label)
+          elif n_bar == 0 and 'bar(R.id.fps_limit, R.id.fps_limit_label, 18,' in ss and new_label in ss:
+              pass
+          else:
+              raise SystemExit(f"Frame Limit slider patch guard failed: edits={n_bar}, already_widened={ss.count('bar(R.id.fps_limit, R.id.fps_limit_label, 18,')}, new_label={ss.count(new_label)}")
           settings.write_text(ss)
 
           game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
