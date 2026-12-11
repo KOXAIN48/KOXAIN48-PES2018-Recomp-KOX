@@ -2906,13 +2906,6 @@ jobs:
           path: upstream/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
-, new, g, count=1)
-          if count != 1 and new not in g:
-              raise SystemExit("FPS limit dispatch structural patch mismatch")
-          game.write_text(g, encoding="utf-8")
-
-          print("Quick Graphics theme, 30-120 FPS control and HUD touch target patched.")
-          PY
 
       - name: Install dedicated KOX LIVE SHADER pause panel
         working-directory: upstream
