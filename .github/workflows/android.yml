@@ -2370,6 +2370,69 @@ jobs:
           print("Gameplay Pause SHADER now opens the folder-only shader browser.")
           PY
 
+      - name: Make gameplay Pause SHADER folder-only and verify preset removal
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("android/app/src/main/java/com/pes2017/recomp")
+          panel = root / "KoxShaderPanel.kt"
+          game = root / "GameActivity.kt"
+          settings = root / "SettingsActivity.kt"
+          ps = panel.read_text(encoding="utf-8")
+          gs = game.read_text(encoding="utf-8")
+          kt = settings.read_text(encoding="utf-8")
+
+          # The gameplay Pause -> SHADER row must point only to the folder browser.
+          route = re.compile(
+              r'labels\\.add\\(getString\\(R\\.string\\.kox_shader_menu\\)\\s+to\\s+\\{.*?\\}\\)',
+              re.S
+          )
+          matches = list(route.finditer(gs))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one Pause SHADER row, found {len(matches)}")
+          gs = route.sub(
+              'labels.add(getString(R.string.kox_shader_menu) to {\\n'
+              '                KoxShaderPanel.show(this)\\n'
+              '            })',
+              gs, count=1
+          )
+          if gs.count("KoxShaderPanel.show(this)") != 1:
+              raise SystemExit("Pause SHADER does not route uniquely to KoxShaderPanel")
+          game.write_text(gs, encoding="utf-8")
+
+          # Remove old Settings SHADER preset callbacks if any remain.
+          start = kt.find("                  fun preset(name: String, values: IntArray)")
+          if start >= 0:
+              end_marker = '                      "SHADER PRESET: " + (store.getString("preset", "Custom") ?: "Custom")'
+              end = kt.find(end_marker, start)
+              if end < 0:
+                  raise SystemExit("Cannot safely locate end of old Settings preset block")
+              end = kt.find("\\n", end)
+              kt = kt[:start] + kt[end + 1:]
+          banned_ids = ("kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast",
+                        "kox_shader_preset_label")
+          if any(token in kt for token in banned_ids):
+              raise SystemExit("Old preset callback remains in SettingsActivity")
+          settings.write_text(kt, encoding="utf-8")
+
+          # Pause panel must be a file browser, not a built-in preset selector.
+          banned_labels = ("NATURAL", "STADIUM HDR", "BROADCAST", "Ultra Clarity",
+                           "HDR Cinematic", "Vivid Grass", "Broadcast Pro", "SHADER PRESET")
+          found = [x for x in banned_labels if x in ps]
+          if found:
+              raise SystemExit("Built-in presets still exist in Pause SHADER panel: " + ", ".join(found))
+          required = ("fun refresh(uriText: String?)", "PILIH FOLDER",
+                      "DocumentsContract.getTreeDocumentId", "selected_file_uri")
+          missing = [x for x in required if x not in ps]
+          if missing:
+              raise SystemExit("Folder browser incomplete: " + ", ".join(missing))
+          print("Gameplay Pause SHADER verified as folder/file browser only; built-in presets absent.")
+          PY
+
       - name: Finalize shader folder browser and remove every bundled preset control
         working-directory: upstream
         shell: bash
