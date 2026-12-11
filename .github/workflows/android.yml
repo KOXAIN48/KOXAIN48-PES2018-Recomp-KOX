@@ -2843,18 +2843,12 @@ jobs:
           cp "$NDK_LIBCXX" prebuilt/arm64-v8a/libc++_shared.so
           echo "Packaged native ARM64 runtime libraries."
 
-      - name: Install tested Skip Replay libpes17.so when release asset exists
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Keep freshly compiled frame-pacing native library
+        working-directory: upstream
         run: |
-          mkdir -p "$RUNNER_TEMP/skip-replay"
-          if gh release download skip-replay-lib --repo KOXAIN48/KOXAIN48-PES2018-Recomp-KOX --pattern libpes17.so --dir "$RUNNER_TEMP/skip-replay"; then
-            test -s "$RUNNER_TEMP/skip-replay/libpes17.so"
-            cp "$RUNNER_TEMP/skip-replay/libpes17.so" upstream/prebuilt/arm64-v8a/libpes17.so
-            echo "Installed tested Skip Replay native library into APK packaging directory."
-          else
-            echo "::warning::Release skip-replay-lib was not found; keeping the freshly compiled libpes17.so. Skip Replay binary patch is not included in this build."
-          fi
+          test -s prebuilt/arm64-v8a/libpes17.so || { echo "Compiled KOX native library missing"; exit 1; }
+          echo "Keeping the freshly compiled KOX library so FPS/VSync pacing changes are included."
+          echo "::warning::The separate prebuilt Skip Replay libpes17.so override is not applied to this experimental frame-pacing build."
 
       - name: Prioritize reliable Maven Central mirrors
         working-directory: upstream
