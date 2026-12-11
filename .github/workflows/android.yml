@@ -2564,7 +2564,7 @@ jobs:
               raise SystemExit(f"Unclosed Kotlin block for {signature}")
 
           kt, setup_removed = remove_braced_block(kt, "private fun setupKoxShader()")
-          kt, result_removed = remove_braced_block(kt, "override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?)")
+          kt, result_removed = remove_braced_block(kt, "if (requestCode == 7418")
           kt = kt.replace("        const val TAB_SHADER = 4\n", "")
           if "setupKoxShader" in kt or "TAB_SHADER" in kt or "page_shader" in kt or "tab_shader" in kt:
               raise SystemExit("SettingsActivity still references KOX shader controls")
