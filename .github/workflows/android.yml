@@ -186,7 +186,15 @@ jobs:
           if old_display in p:
               p = p.replace(old_display, new_display)
           elif "Display cadence %.4f Hz" not in p:
-              raise SystemExit("FollowTheDisplay source guard failed")
+              # Upstream source formatting can differ by indentation. Replace
+              # the bounded display-rate decision block, preserving the waiter.
+              start = p.find("        if (hz >= 59.0 && hz <= 61.0)")
+              end = p.find("        g.waiter = std::thread(Waiter);", start)
+              if start < 0 or end < 0:
+                  raise SystemExit("Cannot locate bounded FollowTheDisplay rate block")
+              p = p[:start] + new_display + "\\n" + p[end:]
+          if "Display cadence %.4f Hz" not in p:
+              raise SystemExit("FollowTheDisplay cadence verification failed")
           presenter.write_text(p, encoding="utf-8")
 
           # Validate the generated source modifications before compiling.
