@@ -2370,6 +2370,78 @@ jobs:
           print("Gameplay Pause SHADER now opens the folder-only shader browser.")
           PY
 
+      - name: Finalize shader folder browser and remove every bundled preset control
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          layout = Path("android/app/src/main/res/layout/activity_settings.xml")
+          xml = layout.read_text(encoding="utf-8")
+
+          # Remove the complete preset row, not just its individual buttons.
+          xml, row_count = re.subn(
+              r'\s*<LinearLayout\s+android:layout_width="match_parent"\s+android:layout_height="wrap_content"\s+android:orientation="horizontal">(?:(?!</LinearLayout>).)*?kox_shader_(?:natural|hdr|broadcast)(?:(?!</LinearLayout>).)*?</LinearLayout>',
+              '',
+              xml,
+              count=1,
+              flags=re.S
+          )
+          # Remove any remaining preset-only controls/labels, while preserving
+          # the folder picker and manual image-control sliders.
+          xml = re.sub(
+              r'\s*<(?:TextView|Button)\b(?=[^>]*android:id="@\+id/kox_shader_(?:preset_label|natural|hdr|broadcast|ultra_clarity|vivid_grass|broadcast_pro)")(?:(?:[^>]*)/>)',
+              '',
+              xml,
+              flags=re.S
+          )
+          layout.write_text(xml, encoding="utf-8")
+
+          strings = Path("android/app/src/main/res/values/strings.xml")
+          st = strings.read_text(encoding="utf-8")
+          st = re.sub(
+              r'\s*<string name="kox_shader_(?:preset|natural|hdr|broadcast|ultra_clarity|vivid_grass|broadcast_pro)">.*?</string>',
+              '',
+              st
+          )
+          strings.write_text(st, encoding="utf-8")
+
+          # Settings and gameplay Pause use the same persisted SAF tree URI.
+          settings = Path("android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt")
+          kt = settings.read_text(encoding="utf-8")
+          if 'getSharedPreferences("kox_live_shader", MODE_PRIVATE)' not in kt:
+              raise SystemExit("Settings SHADER page is not using shared kox_live_shader preferences")
+          if 'putString("folder_uri", uri.toString())' not in kt:
+              raise SystemExit("Settings folder picker does not persist the selected tree URI")
+
+          panel = Path("android/app/src/main/java/com/pes2017/recomp/KoxShaderPanel.kt")
+          ps = panel.read_text(encoding="utf-8")
+          required = (
+              'private const val PREFS = "kox_live_shader"',
+              'fun refresh(uriText: String?)',
+              'DocumentsContract.getTreeDocumentId(tree)',
+              'DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)',
+              'selected_file_uri',
+              'putString("folder_uri", uri.toString())'
+          )
+          missing = [token for token in required if token not in ps]
+          if missing:
+              raise SystemExit("Pause shader folder browser incomplete: " + ", ".join(missing))
+          forbidden = (
+              "Ultra Clarity", "HDR Cinematic", "Vivid Grass", "Broadcast Pro",
+              "SHADER PRESET", "kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast"
+          )
+          present = [token for token in forbidden if token in ps or token in kt or token in xml]
+          if present:
+              raise SystemExit("Bundled shader preset controls still present: " + ", ".join(present))
+          if "kox_fps_hud_drag" not in Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt").read_text(encoding="utf-8"):
+              raise SystemExit("FPS HUD preservation guard failed")
+          print("Shader preset UI removed; shared folder URI and recursive SAF scanner verified.")
+          print(f"Preset row containers removed: {row_count}")
+          PY
+
       - name: Apply KOX navy-gold launcher UI
         run: |
           python3 ui/apply_navy_gold_ui.py upstream
