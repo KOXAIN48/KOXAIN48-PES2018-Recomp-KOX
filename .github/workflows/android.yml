@@ -39,7 +39,7 @@ jobs:
           ps = ps.replace("store.getInt(KEY_FPS_LIMIT, 60).coerceIn(30, 60)", "store.getInt(KEY_FPS_LIMIT, 60).coerceIn(30, 120)")
           ps = ps.replace("set(value) = store.edit().putInt(KEY_FPS_LIMIT, value.coerceIn(30, 60)).apply()", "set(value) = store.edit().putInt(KEY_FPS_LIMIT, value.coerceIn(30, 120)).apply()")
           if "var vsyncEnabled: Boolean" not in ps:
-              close = ps.rfind("\\n}")
+              close = ps.rfind("\n}")
               if close < 0:
                   raise SystemExit("Prefs class closing brace not found")
               ps = ps[:close] + """
@@ -60,7 +60,7 @@ jobs:
           if slider_index + 1 >= len(slider_lines):
               raise SystemExit("FPS slider label line missing")
           slider_lines[slider_index + 1] = "            { getString(R.string.fps_limit, 30 + it * 5) }) {"
-          ss = "\\n".join(slider_lines) + "\\n"
+          ss = "\n".join(slider_lines) + "\n"
           if "bar(R.id.fps_limit, R.id.fps_limit_label, 18," not in ss:
               raise SystemExit("FPS slider 30..120 update failed")
           if "switch(R.id.vsync_enabled, prefs.vsyncEnabled)" not in ss:
