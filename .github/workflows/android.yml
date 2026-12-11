@@ -55,7 +55,7 @@ jobs:
           settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
           ss = settings.read_text(encoding="utf-8")
           ss, slider_count = re.subn(
-              r'bar\\(R\\.id\\.fps_limit, R\\.id\\.fps_limit_label, 6, \\(prefs\\.fpsLimit - 30\\) / 5,\\s*\\{ if \\(it == 6\\).*?\\} \\{\\s*prefs\\.fpsLimit = 30 \\+ it \\* 5; presetTouched\\(\\)\\s*\\}',
+              r'bar[(]R[.]id[.]fps_limit, R[.]id[.]fps_limit_label, 6, [(]prefs[.]fpsLimit - 30[)] / 5,\s*[{] if [(]it == 6[)].*?[}] [{]\s*prefs[.]fpsLimit = 30 [+] it [*] 5; presetTouched[(][)]\s*[}]',
               'bar(R.id.fps_limit, R.id.fps_limit_label, 18, (prefs.fpsLimit - 30) / 5,\\n            { getString(R.string.fps_limit, 30 + it * 5) }) {\\n            prefs.fpsLimit = 30 + it * 5; presetTouched()\\n        }',
               ss, count=1, flags=re.S
           )
