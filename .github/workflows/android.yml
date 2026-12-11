@@ -2343,6 +2343,33 @@ jobs:
           print("Verified built-in presets absent; folder scan and file selection retained.")
           PY
 
+      - name: Enforce folder-only gameplay Pause SHADER route
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+          source = game.read_text(encoding="utf-8")
+          pattern = re.compile(
+              r'labels\.add\(getString\(R\.string\.kox_shader_menu\)\s+to\s+\{.*?\}\)',
+              re.S
+          )
+          matches = list(pattern.finditer(source))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected exactly one gameplay SHADER menu row, found {len(matches)}")
+          replacement = """labels.add(getString(R.string.kox_shader_menu) to {
+                          KoxShaderPanel.show(this)
+                      })"""
+          source = pattern.sub(lambda _: replacement, source, count=1)
+          if source.count("KoxShaderPanel.show(this)") != 1:
+              raise SystemExit("Gameplay SHADER route did not resolve uniquely to folder browser")
+          game.write_text(source, encoding="utf-8")
+          print("Gameplay Pause SHADER now opens the folder-only shader browser.")
+          PY
+
       - name: Apply KOX navy-gold launcher UI
         run: |
           python3 ui/apply_navy_gold_ui.py upstream
