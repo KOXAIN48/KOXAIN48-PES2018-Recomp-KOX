@@ -73,7 +73,7 @@ jobs:
           layout = root / "android/app/src/main/res/layout/activity_settings.xml"
           xml = layout.read_text(encoding="utf-8")
           if 'android:id="@+id/vsync_enabled"' not in xml:
-              match = re.search(r'<TextView\\b(?=[^>]*android:text="@string/prefer_60_hint")[^>]*/>', xml, flags=re.S)
+              match = re.search(r'<TextView[^>]*prefer_60_hint[^>]*/>', xml, flags=re.S)
               if not match:
                   raise SystemExit("VSync layout insertion anchor missing")
               addition = """
