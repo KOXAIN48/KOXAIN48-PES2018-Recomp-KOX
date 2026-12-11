@@ -2395,10 +2395,12 @@ jobs:
           for path in files:
               text = path.read_text(encoding="utf-8")
               updated = re.sub(
-                  r"(?m)^([ \\t]*)mavenCentral\\(\\)",
-                  r'\\1maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }\\n'
-                  r'\\1maven { url = uri("https://maven.aliyun.com/repository/central") }\\n'
-                  r'\\1mavenCentral()',
+                  r"(?m)^([ \t]*)mavenCentral\(\)",
+                  lambda match: (
+                      match.group(1) + 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }\n'
+                      + match.group(1) + 'maven { url = uri("https://maven.aliyun.com/repository/central") }\n'
+                      + match.group(1) + "mavenCentral()"
+                  ),
                   text
               )
               if updated != text:
