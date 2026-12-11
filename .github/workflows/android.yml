@@ -3609,14 +3609,14 @@ jobs:
           python3 ui/validate_native_ui.py upstream/android/app/src/main
 
       - name: Restore matching native ARM64 library
-        id: native-cache
+        id: native-cache-final
         uses: actions/cache/restore@v4
         with:
           path: upstream/prebuilt/arm64-v8a/libpes17.so
           key: ${{ runner.os }}-pes2018-native-arm64-balanced-${{ hashFiles('upstream/**/*.cpp', 'upstream/**/*.h', 'upstream/**/*.toml', 'upstream/**/*.py', 'upstream/build.sh', 'upstream/GAME/default.xex') }}
 
       - name: Recompile PES2018 XEX and build native ARM64 library
-        if: steps.native-cache.outputs.cache-hit != 'true'
+        if: steps.native-cache-final.outputs.cache-hit != 'true'
         working-directory: upstream
         env:
           JOBS: '2'
@@ -3633,7 +3633,7 @@ jobs:
           cp build-android/libpes17.so prebuilt/arm64-v8a/libpes17.so
 
       - name: Save native ARM64 library cache
-        if: steps.native-cache.outputs.cache-hit != 'true'
+        if: steps.native-cache-final.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: upstream/prebuilt/arm64-v8a/libpes17.so
