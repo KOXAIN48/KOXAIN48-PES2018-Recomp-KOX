@@ -2166,7 +2166,7 @@ jobs:
           print("Removed bundled preset UI; page_shader and manual controls preserved.")
           PY
 
-      - name: Fix shader folder scanning and draggable FPS HUD
+      - name: Fix recursive shader discovery without touching working FPS HUD
         working-directory: upstream
         shell: bash
         run: |
@@ -2175,8 +2175,11 @@ jobs:
 
           panel = Path("android/app/src/main/java/com/pes2017/recomp/KoxShaderPanel.kt")
           src = panel.read_text(encoding="utf-8")
-          start = src.index("fun refresh(uriText: String?) {")
-          end = src.index("val currentUri =", start)
+          start = src.find("fun refresh(uriText: String?) {")
+          end = src.find("val currentUri =", start)
+          if start < 0 or end < 0 or end <= start:
+              raise SystemExit("Shader refresh block boundaries not found")
+
           refresh = """fun refresh(uriText: String?) {
                       list.removeAllViews()
                       if (uriText.isNullOrBlank()) {
@@ -2190,42 +2193,52 @@ jobs:
                           fun walk(parentId: String, depth: Int) {
                               if (depth > 8 || found.size >= 250) return
                               val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-                              activity.contentResolver.query(children,
-                                  arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                              activity.contentResolver.query(
+                                  children,
+                                  arrayOf(
+                                      DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                                       DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                                      DocumentsContract.Document.COLUMN_MIME_TYPE),
-                                  null, null, null)?.use { c ->
-                                  val idCol = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-                                  val nameCol = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-                                  val mimeCol = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
-                                  while (c.moveToNext() && found.size < 250) {
-                                      val id = c.getString(idCol) ?: continue
-                                      val name = c.getString(nameCol) ?: continue
-                                      val mime = c.getString(mimeCol) ?: ""
-                                      if (mime == DocumentsContract.Document.MIME_TYPE_DIR) walk(id, depth + 1)
-                                      else if (name.substringAfterLast('.', "").lowercase() in
-                                          setOf("ini", "json", "glsl", "frag", "fsh", "vert", "spv")) {
-                                          found.add(name to DocumentsContract.buildDocumentUriUsingTree(tree, id))
+                                      DocumentsContract.Document.COLUMN_MIME_TYPE
+                                  ),
+                                  null, null, null
+                              )?.use { cursor ->
+                                  val idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                                  val nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                                  val mimeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                                  while (cursor.moveToNext() && found.size < 250) {
+                                      val id = cursor.getString(idCol) ?: continue
+                                      val name = cursor.getString(nameCol) ?: continue
+                                      val mime = cursor.getString(mimeCol) ?: ""
+                                      if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                                          walk(id, depth + 1)
+                                      } else {
+                                          val extension = name.substringAfterLast('.', "").lowercase()
+                                          if (extension in setOf("ini", "json", "glsl", "frag", "fsh", "vert", "spv")) {
+                                              found.add(name to DocumentsContract.buildDocumentUriUsingTree(tree, id))
+                                          }
                                       }
                                   }
                               }
                           }
                           walk(rootId, 0)
-                          if (found.isEmpty()) list.addView(label("Tidak ditemukan preset atau shader di folder/subfolder."))
-                          else {
+                          if (found.isEmpty()) {
+                              list.addView(label("Tidak ditemukan preset atau shader di folder/subfolder."))
+                          } else {
                               list.addView(label("Ditemukan ${found.size} file shader/preset:", 12f))
                               found.forEach { (name, fileUri) ->
                                   list.addView(Button(activity).apply {
                                       text = name
                                       isAllCaps = false
                                       setOnClickListener {
-                                          store.edit().putString("selected_file_uri", fileUri.toString())
-                                              .putString("selected_file_name", name).apply()
+                                          store.edit()
+                                              .putString("selected_file_uri", fileUri.toString())
+                                              .putString("selected_file_name", name)
+                                              .apply()
                                           Toast.makeText(activity, "Dipilih: $name", Toast.LENGTH_SHORT).show()
                                       }
                                   })
                               }
-                              list.addView(label("File terdeteksi dan dapat dipilih. Eksekusi GLSL masih menunggu pipeline renderer Vulkan.", 10f))
+                              list.addView(label("File terdeteksi dan dapat dipilih. Eksekusi shader GLSL Vulkan belum diaktifkan.", 10f))
                           }
                       } catch (_: Exception) {
                           list.addView(label("Folder gagal dibaca. Pilih ulang folder SHADER."))
@@ -2235,75 +2248,22 @@ jobs:
           src = src[:start] + refresh + src[end:]
           panel.write_text(src, encoding="utf-8")
 
+          # The known-working draggable HUD is installed by the earlier dedicated
+          # step. Never rewrite or splice its Kotlin block here.
           game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
           gs = game.read_text(encoding="utf-8")
-          marker = "// kox_fps_hud_drag: restore and persist free HUD position."
-          start = gs.index(marker)
-          post_start = gs.index("statsText.post {", start)
-          post_end = gs.index("\n", gs.index("}", post_start)) 
-          drag = """// kox_fps_hud_drag: restore and persist free HUD position.
-                  val hudPositionStore = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
-                  val hudParams = statsText.layoutParams as FrameLayout.LayoutParams
-                  hudParams.leftMargin = hudPositionStore.getInt("x", pad(12)).coerceAtLeast(0)
-                  hudParams.topMargin = hudPositionStore.getInt("y", pad(12)).coerceAtLeast(0)
-                  statsText.layoutParams = hudParams
-                  statsText.isClickable = true
-                  statsText.elevation = pad(24).toFloat()
-                  statsText.bringToFront()
-                  var downX = 0f
-                  var downY = 0f
-                  var startLeft = 0
-                  var startTop = 0
-                  var dragged = false
-                  statsText.setOnTouchListener { view, event ->
-                      val parent = view.parent as? FrameLayout
-                      when (event.actionMasked) {
-                          android.view.MotionEvent.ACTION_DOWN -> {
-                              val lp = view.layoutParams as FrameLayout.LayoutParams
-                              downX = event.rawX; downY = event.rawY
-                              startLeft = lp.leftMargin; startTop = lp.topMargin
-                              dragged = false
-                              view.parent?.requestDisallowInterceptTouchEvent(true)
-                              true
-                          }
-                          android.view.MotionEvent.ACTION_MOVE -> {
-                              val dx = (event.rawX - downX).toInt()
-                              val dy = (event.rawY - downY).toInt()
-                              if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > pad(3)) dragged = true
-                              if (dragged && parent != null) {
-                                  val lp = view.layoutParams as FrameLayout.LayoutParams
-                                  lp.leftMargin = (startLeft + dx).coerceIn(0, (parent.width - view.width).coerceAtLeast(0))
-                                  lp.topMargin = (startTop + dy).coerceIn(0, (parent.height - view.height).coerceAtLeast(0))
-                                  view.layoutParams = lp
-                              }
-                              true
-                          }
-                          android.view.MotionEvent.ACTION_UP -> {
-                              val lp = view.layoutParams as FrameLayout.LayoutParams
-                              hudPositionStore.edit().putInt("x", lp.leftMargin).putInt("y", lp.topMargin).apply()
-                              view.parent?.requestDisallowInterceptTouchEvent(false)
-                              if (!dragged) view.performClick()
-                              true
-                          }
-                          android.view.MotionEvent.ACTION_CANCEL -> {
-                              view.parent?.requestDisallowInterceptTouchEvent(false); true
-                          }
-                          else -> false
-                      }
-                  }
-                  statsText.post {
-                      val lp = statsText.layoutParams as FrameLayout.LayoutParams
-                      lp.leftMargin = hudPositionStore.getInt("x", pad(12))
-                      lp.topMargin = hudPositionStore.getInt("y", pad(12))
-                      statsText.layoutParams = lp
-                      statsText.bringToFront()
-                  }
-          """
-          # Replace the complete old drag block up to the next top-level patch section.
-          block_end = gs.index("\n          ", post_end + 1)
-          gs = gs[:start] + drag + gs[block_end:]
-          game.write_text(gs, encoding="utf-8")
-          print("Recursive shader discovery and FPS HUD drag patch applied.")
+          required = (
+              "// kox_fps_hud_drag: restore and persist free HUD position.",
+              'putFloat("tx", view.translationX)',
+              'putFloat("ty", view.translationY)',
+              "statsText.setOnTouchListener"
+          )
+          missing = [token for token in required if token not in gs]
+          if missing:
+              raise SystemExit("Existing draggable HUD implementation missing: " + ", ".join(missing))
+          if gs.count("override fun onRumble") != 1:
+              raise SystemExit("GameActivity class structure check failed before Kotlin compilation")
+          print("Recursive shader discovery installed; existing persistent draggable HUD left unchanged.")
           PY
 
       - name: Apply KOX navy-gold launcher UI
