@@ -2376,6 +2376,41 @@ jobs:
             echo "::warning::Release skip-replay-lib was not found; keeping the freshly compiled libpes17.so. Skip Replay binary patch is not included in this build."
           fi
 
+      - name: Prioritize reliable Maven Central mirrors
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path(".")
+          files = [
+              p for p in root.rglob("*")
+              if p.is_file()
+              and p.name in ("build.gradle", "settings.gradle", "build.gradle.kts", "settings.gradle.kts")
+              and ".gradle" not in p.parts
+          ]
+          changed = []
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              updated = re.sub(
+                  r"(?m)^([ \\t]*)mavenCentral\\(\\)",
+                  r'\\1maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }\\n'
+                  r'\\1maven { url = uri("https://maven.aliyun.com/repository/central") }\\n'
+                  r'\\1mavenCentral()',
+                  text
+              )
+              if updated != text:
+                  path.write_text(updated, encoding="utf-8")
+                  changed.append(str(path))
+          if not changed:
+              raise SystemExit("No mavenCentral() declarations found; refusing unverified mirror patch")
+          print("Maven mirror priority applied to:")
+          for name in changed:
+              print(" - " + name)
+          PY
+
       - name: Build release APK
         working-directory: upstream/android
         env:
