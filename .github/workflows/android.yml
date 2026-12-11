@@ -1740,12 +1740,15 @@ jobs:
           dispatch_anchor = '        NativeBridge.nativeSetOption("PES17_FSR_SHARPNESS", String.format(Locale.US, "%.1f", prefs.fsrSharpness))'
           dispatch = '''        NativeBridge.nativeSetOption("PES17_FSR_SHARPNESS", String.format(Locale.US, "%.1f", prefs.fsrSharpness))
                   val koxShader = getSharedPreferences("kox_live_shader", MODE_PRIVATE)
-                  NativeBridge.nativeSetOption("PES17_KOX_SHADER", if (koxShader.getBoolean("enabled", false)) "1" else "")
-                  NativeBridge.nativeSetOption("PES17_KOX_SHARPEN", (koxShader.getInt("sharpen", 25) / 100.0).toString())
-                  NativeBridge.nativeSetOption("PES17_KOX_CLARITY", (koxShader.getInt("clarity", 15) / 100.0).toString())
-                  NativeBridge.nativeSetOption("PES17_KOX_HUE", ((koxShader.getInt("hue", 180) - 180) / 180.0).toString())
-                  NativeBridge.nativeSetOption("PES17_KOX_SATURATION", (koxShader.getInt("saturation", 100) / 100.0).toString())
-                  NativeBridge.nativeSetOption("PES17_KOX_LUMINANCE", (koxShader.getInt("luminance", 100) / 100.0).toString())'''
+                  val koxShaderEnabled = koxShader.getBoolean("enabled", false)
+                  val koxSharpen = koxShader.getInt("sharpen", 25).coerceIn(0, 100)
+                  // The renderer's existing Vulkan post-process is FSR 1 (EASU + RCAS).
+                  // Route KOX LIVE SHADER through that real pass instead of sending
+                  // PES17_KOX_* names that no renderer code consumes.
+                  NativeBridge.nativeSetOption("PES17_UPSCALER", if (koxShaderEnabled) "fsr" else "")
+                  // RCAS takes sharpness reduction in stops: 0 = strongest, 2 = softer.
+                  val sharpnessStops = (2.0 - koxSharpen * 0.02).coerceIn(0.0, 2.0)
+                  NativeBridge.nativeSetOption("PES17_FSR_SHARPNESS", String.format(Locale.US, "%.2f", sharpnessStops))'''
           if "PES17_KOX_SHADER" not in gs:
               if gs.count(dispatch_anchor) != 1: raise SystemExit("SHADER option dispatch anchor mismatch")
               gs = gs.replace(dispatch_anchor, dispatch, 1)
