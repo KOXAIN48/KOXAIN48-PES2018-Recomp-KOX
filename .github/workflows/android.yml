@@ -185,14 +185,15 @@ jobs:
                       LOGI("vulkan: display rate %.3f Hz is outside the pacing range; using the guest clock", hz);"""
           if old_display in p:
               p = p.replace(old_display, new_display)
-          elif "Display cadence %.4f Hz" not in p:
-              # Upstream source formatting can differ by indentation. Replace
-              # the bounded display-rate decision block, preserving the waiter.
-              start = p.find("        if (hz >= 59.0 && hz <= 61.0)")
-              end = p.find("        g.waiter = std::thread(Waiter);", start)
-              if start < 0 or end < 0:
-                  raise SystemExit("Cannot locate bounded FollowTheDisplay rate block")
-              p = p[:start] + new_display + "\\n" + p[end:]
+          else:
+              # Stable token replacements: avoid depending on source indentation.
+              p, n_rate = re.subn(r"if \\(hz >= 59\\.0 && hz <= 61\\.0\\)", "if (hz >= 50.0 && hz <= 240.0)", p, count=1)
+              p, n_log = p.replace(
+                  'LOGI("vulkan: the display runs at %.4f Hz; the guest\'s blank follows it", hz);',
+                  'LOGI("vulkan: display cadence %.4f Hz; guest pacing follows the panel", hz);'
+              ), 1
+              if n_rate != 1:
+                  raise SystemExit("FollowTheDisplay refresh-rate condition not found")
           if "Display cadence %.4f Hz" not in p:
               raise SystemExit("FollowTheDisplay cadence verification failed")
           presenter.write_text(p, encoding="utf-8")
