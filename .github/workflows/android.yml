@@ -2487,8 +2487,9 @@ jobs:
           import re
 
           base = Path("android/app/src/main")
-          layout = base / "res/layout/activity_settings.xml"
-          xml = layout.read_text(encoding="utf-8")
+          layout_files = list((base / "res").glob("layout*/activity_settings.xml"))
+          if not layout_files:
+              raise SystemExit("No activity_settings.xml layouts found")
 
           def remove_xml_element(source, element_id):
               match = re.search(r'<([A-Za-z][A-Za-z0-9_]*)\b(?=[^>]*android:id="@\+id/' + re.escape(element_id) + r'")[^>]*>', source)
@@ -2510,11 +2511,14 @@ jobs:
                       depth += 1
               raise SystemExit(f"Could not find closing XML tag for {element_id}")
 
-          xml, page_removed = remove_xml_element(xml, "page_shader")
-          xml, tab_removed = remove_xml_element(xml, "tab_shader")
-          if page_removed != 1 or tab_removed != 1:
-              raise SystemExit(f"Expected to remove one Settings SHADER page and tab; page={page_removed}, tab={tab_removed}")
-          layout.write_text(xml, encoding="utf-8")
+          for layout in layout_files:
+              xml = layout.read_text(encoding="utf-8")
+              xml, page_removed = remove_xml_element(xml, "page_shader")
+              xml, tab_removed = remove_xml_element(xml, "tab_shader")
+              if page_removed != 1 or tab_removed != 1:
+                  raise SystemExit(f"{layout}: expected one Settings SHADER page and tab; page={page_removed}, tab={tab_removed}")
+              layout.write_text(xml, encoding="utf-8")
+              print(f"Removed shader page/tab from {layout}")
 
           strings = base / "res/values/strings.xml"
           st = strings.read_text(encoding="utf-8")
