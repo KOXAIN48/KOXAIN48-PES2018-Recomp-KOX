@@ -76,14 +76,10 @@ jobs:
           layout = root / "android/app/src/main/res/layout/activity_settings.xml"
           xml = layout.read_text(encoding="utf-8")
           if 'android:id="@+id/vsync_enabled"' not in xml:
-              marker = """                    <TextView
-                          style="@style/SettingHint"
-                          android:layout_width="match_parent"
-                          android:layout_height="wrap_content"
-                          android:text="@string/prefer_60_hint" />"""
-              if xml.count(marker) != 1:
+              match = re.search(r'<TextView\\b(?=[^>]*android:text="@string/prefer_60_hint")[^>]*/>', xml, flags=re.S)
+              if not match:
                   raise SystemExit("VSync layout insertion anchor missing")
-              xml = xml.replace(marker, marker + """
+              addition = """
 
                       <androidx.appcompat.widget.SwitchCompat
                           android:id="@+id/vsync_enabled"
@@ -96,7 +92,8 @@ jobs:
                           style="@style/SettingHint"
                           android:layout_width="match_parent"
                           android:layout_height="wrap_content"
-                          android:text="@string/vsync_enabled_hint" />""")
+                          android:text="@string/vsync_enabled_hint" />"""
+              xml = xml[:match.end()] + addition + xml[match.end():]
           layout.write_text(xml, encoding="utf-8")
 
           strings = root / "android/app/src/main/res/values/strings.xml"
