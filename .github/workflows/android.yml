@@ -187,7 +187,7 @@ jobs:
               p = p.replace(old_display, new_display)
           else:
               # Stable token replacements: avoid depending on source indentation.
-              p, n_rate = re.subn(r"if \\(hz >= 59\\.0 && hz <= 61\\.0\\)", "if (hz >= 50.0 && hz <= 240.0)", p, count=1)
+              p, n_rate = re.subn(r"if \(hz >= 59\.0 && hz <= 61\.0\)", "if (hz >= 50.0 && hz <= 240.0)", p, count=1)
               p, n_log = p.replace(
                   'LOGI("vulkan: the display runs at %.4f Hz; the guest\'s blank follows it", hz);',
                   'LOGI("vulkan: display cadence %.4f Hz; guest pacing follows the panel", hz);'
