@@ -61,31 +61,6 @@ jobs:
           print(f"Embedded Python preflight passed: {len(blocks)} workflow blocks and 3 UI scripts compiled.")
           PY
 
-      - name: Convert compatible PPSSPP shaders into KOX preset package
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/kox-shaders"
-          curl -L --fail --retry 3 \
-            https://github.com/jdgleaver/ppsspp_shaders/archive/refs/heads/master.zip \
-            -o "$RUNNER_TEMP/kox-shaders/ppsspp_shaders.zip"
-          python3 tools/convert_ppsspp_shaders.py \
-            "$RUNNER_TEMP/kox-shaders/ppsspp_shaders.zip" \
-            "$RUNNER_TEMP/kox-shaders/KOX_PPSSPP_PRESETS.zip"
-          python3 - <<'PY'
-          import os, zipfile
-          from pathlib import Path
-          package = Path(os.environ["RUNNER_TEMP"]) / "kox-shaders/KOX_PPSSPP_PRESETS.zip"
-          with zipfile.ZipFile(package) as archive:
-              report = archive.read("CONVERSION_REPORT.txt").decode("utf-8")
-          print(report)
-          if "psp_color" not in report.split("CONVERTED", 1)[-1].split("SKIPPED", 1)[0]:
-              raise SystemExit("Required baseline PSP Color preset was not converted")
-          PY
-          mkdir -p "$GITHUB_WORKSPACE/kox-shader-output"
-          cp "$RUNNER_TEMP/kox-shaders/KOX_PPSSPP_PRESETS.zip" "$GITHUB_WORKSPACE/kox-shader-output/"
-          echo "KOX_SHADER_PACKAGE=$GITHUB_WORKSPACE/kox-shader-output/KOX_PPSSPP_PRESETS.zip" >> "$GITHUB_ENV"
-
       - name: Port tested v1.0.3 aspect-preserving widescreen renderer
         working-directory: upstream
         shell: bash
@@ -1588,15 +1563,6 @@ jobs:
                                   android:text="Shader folder: not selected" />
                               <Button android:id="@+id/kox_shader_folder" android:layout_width="match_parent"
                                   android:layout_height="wrap_content" android:text="SELECT SHADER FOLDER" />
-                              <TextView android:id="@+id/kox_shader_preset_label" style="@style/SettingLabel"
-                                  android:layout_width="match_parent" android:layout_height="wrap_content"
-                                  android:text="@string/kox_shader_preset" />
-                              <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                                  android:orientation="horizontal">
-                                  <Button android:id="@+id/kox_shader_natural" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/kox_shader_natural" />
-                                  <Button android:id="@+id/kox_shader_hdr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/kox_shader_hdr" />
-                                  <Button android:id="@+id/kox_shader_broadcast" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/kox_shader_broadcast" />
-                              </LinearLayout>
                               <TextView android:id="@+id/kox_sharpen_label" style="@style/SettingLabel" android:layout_width="match_parent" android:layout_height="wrap_content" />
                               <SeekBar android:id="@+id/kox_sharpen" android:layout_width="match_parent" android:layout_height="wrap_content" />
                               <TextView android:id="@+id/kox_clarity_label" style="@style/SettingLabel" android:layout_width="match_parent" android:layout_height="wrap_content" />
@@ -1635,10 +1601,6 @@ jobs:
               "kox_shader_title": "KOX LIVE SHADER",
               "kox_shader_enable": "Enable KOX LIVE SHADER",
               "kox_shader_hint": "Live image controls. Changes are saved immediately and applied when a match starts.",
-              "kox_shader_preset": "SHADER PRESET",
-              "kox_shader_natural": "NATURAL",
-              "kox_shader_hdr": "STADIUM HDR",
-              "kox_shader_broadcast": "BROADCAST",
           }
           for key, value in additions.items():
               if f'<string name="{key}">' not in text:
@@ -1677,7 +1639,7 @@ jobs:
                   val keys = arrayOf("sharpen", "clarity", "hue", "saturation", "luminance")
                   val defaults = intArrayOf(25, 15, 180, 100, 100)
                   val maxima = intArrayOf(100, 100, 360, 200, 200)
-                  val bars = rows.mapIndexed { index, row ->
+                  rows.forEachIndexed { index, row ->
                       val seek = findViewById<SeekBar>(row.first)
                       val label = findViewById<TextView>(row.second)
                       seek.max = maxima[index]
@@ -1695,7 +1657,6 @@ jobs:
                               if (fromUser) store.edit().putInt(keys[index], value).apply()
                           }
                       })
-                      seek
                   }
                   enabled.isChecked = store.getBoolean("enabled", false)
                   enabled.setOnCheckedChangeListener { _, checked -> store.edit().putBoolean("enabled", checked).apply() }
@@ -1708,19 +1669,6 @@ jobs:
                       }
                       startActivityForResult(pick, 7418)
                   }
-                  fun preset(name: String, values: IntArray) {
-                      store.edit().putString("preset", name).apply()
-                      values.forEachIndexed { index, value ->
-                          store.edit().putInt(keys[index], value).apply()
-                          bars[index].progress = value
-                      }
-                      findViewById<TextView>(R.id.kox_shader_preset_label).text = "SHADER PRESET: " + name
-                  }
-                  findViewById<Button>(R.id.kox_shader_natural).setOnClickListener { preset("Natural", intArrayOf(20, 12, 180, 100, 100)) }
-                  findViewById<Button>(R.id.kox_shader_hdr).setOnClickListener { preset("Stadium HDR", intArrayOf(38, 30, 180, 125, 108)) }
-                  findViewById<Button>(R.id.kox_shader_broadcast).setOnClickListener { preset("Broadcast", intArrayOf(28, 20, 180, 112, 104)) }
-                  findViewById<TextView>(R.id.kox_shader_preset_label).text =
-                      "SHADER PRESET: " + (store.getString("preset", "Custom") ?: "Custom")
               }
 
           '''
@@ -1763,7 +1711,7 @@ jobs:
               if gs.count(dispatch_anchor) != 1: raise SystemExit("SHADER option dispatch anchor mismatch")
               gs = gs.replace(dispatch_anchor, dispatch, 1)
           game.write_text(gs, encoding="utf-8")
-          print("KOX SHADER tab, persisted UI controls, presets and native option dispatch added.")
+          print("KOX SHADER tab, manual controls and native option dispatch added; no preset implementation.")
           PY
 
       - name: Apply persistent draggable KOX FPS HUD
@@ -2147,13 +2095,13 @@ jobs:
           # Remove only preset controls; preserve the page_shader container.
           xml, label_count = re.subn(
               r'\s*<TextView\s+android:id="@\+id/kox_shader_preset_label"[^>]*/>', '', xml, count=1)
-          if label_count != 1:
-              raise SystemExit(f"Preset label removal failed: {label_count}")
+          if label_count > 1:
+              raise SystemExit(f"Duplicate preset labels found: {label_count}")
           for view_id in ("kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast"):
               xml, count = re.subn(
                   rf'\s*<Button\s+android:id="@\+id/{view_id}"[^>]*/>', '', xml, count=1)
-              if count != 1:
-                  raise SystemExit(f"Preset button removal failed for {view_id}: {count}")
+              if count > 1:
+                  raise SystemExit(f"Duplicate preset buttons found for {view_id}: {count}")
           layout.write_text(xml, encoding="utf-8")
 
           settings = Path("android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt")
@@ -2176,7 +2124,7 @@ jobs:
           st = strings.read_text(encoding="utf-8")
           st = re.sub(r'\s*<string name="kox_shader_(?:preset|natural|hdr|broadcast)">.*?</string>', '', st)
           strings.write_text(st, encoding="utf-8")
-          print("Removed bundled preset UI; page_shader and manual controls preserved.")
+          print("Legacy preset UI cleanup complete; manual controls preserved.")
           PY
 
       - name: Fix recursive shader discovery without touching working FPS HUD
@@ -2499,7 +2447,26 @@ jobs:
               raise SystemExit("Bundled shader preset controls still present: " + ", ".join(present))
           if "kox_fps_hud_drag" not in Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt").read_text(encoding="utf-8"):
               raise SystemExit("FPS HUD preservation guard failed")
-          print("Shader preset UI removed; shared folder URI and recursive SAF scanner verified.")
+
+          source_root = Path("android/app/src/main")
+          forbidden_tokens = (
+              "kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast",
+              "kox_shader_preset_label", "SHADER PRESET", "STADIUM HDR",
+              "Broadcast Pro", "Ultra Clarity", "HDR Cinematic", "Vivid Grass",
+              'fun preset(name: String, values: IntArray)',
+              'putString("preset", name)', 'KOX_PPSSPP_PRESETS'
+          )
+          hits = []
+          for file in source_root.rglob("*"):
+              if file.is_file() and file.suffix.lower() in (".kt", ".xml", ".java", ".cpp", ".h", ".glsl", ".frag", ".fsh", ".vert", ".ini", ".json"):
+                  data = file.read_text(encoding="utf-8", errors="ignore")
+                  for token in forbidden_tokens:
+                      if token in data:
+                          hits.append(f"{file}: {token}")
+          if hits:
+              raise SystemExit("Built-in shader preset implementation remains:\\n" + "\\n".join(hits))
+          print("Verified: no built-in shader preset UI/callbacks/labels remain in generated Android source.")
+          print("Shader folder URI and recursive SAF scanner verified.")
           print(f"Preset row containers removed: {row_count}")
           PY
 
@@ -2632,12 +2599,5 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload converted KOX shader preset package
-        uses: actions/upload-artifact@v4
-        with:
-          name: KOX-PPSSPP-PRESETS
-          path: kox-shader-output/KOX_PPSSPP_PRESETS.zip
-          if-no-files-found: error
-          retention-days: 30
 
 # KOX build workflow: fetch private XEX, recompile native ARM64 code, then package APK.
