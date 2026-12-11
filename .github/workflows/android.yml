@@ -2269,6 +2269,70 @@ jobs:
           print("Recursive shader discovery installed; existing persistent draggable HUD left unchanged.")
           PY
 
+      - name: Force gameplay Pause SHADER to use folder browser
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("android/app/src/main/java/com/pes2017/recomp")
+          game = root / "GameActivity.kt"
+          panel = root / "KoxShaderPanel.kt"
+          gs = game.read_text(encoding="utf-8")
+          ps = panel.read_text(encoding="utf-8")
+
+          # The gameplay slide menu's SHADER row must open the dedicated folder panel,
+          # never the SettingsActivity page with its old built-in controls.
+          route = re.compile(
+              r'labels\\.add\\(getString\\(R\\.string\\.kox_shader_menu\\)\\s+to\\s+\\{.*?\\}\\)',
+              re.S
+          )
+          matches = list(route.finditer(gs))
+          if len(matches) == 1:
+              gs = route.sub(
+                  'labels.add(getString(R.string.kox_shader_menu) to {\\n'
+                  '                KoxShaderPanel.show(this)\\n'
+                  '            })',
+                  gs,
+                  count=1
+              )
+          elif gs.count("KoxShaderPanel.show(this)") != 1:
+              raise SystemExit(
+                  f"Gameplay Pause SHADER route ambiguous: rows={len(matches)}, "
+                  f"panelCalls={gs.count('KoxShaderPanel.show(this)')}"
+              )
+
+          # Keep Pause SHADER strictly folder-driven: no bundled preset names,
+          # preset buttons, or preset sliders may be present in this panel.
+          forbidden = (
+              "NATURAL", "STADIUM HDR", "BROADCAST", "SHADER PRESET",
+              "kox_shader_natural", "kox_shader_hdr", "kox_shader_broadcast"
+          )
+          found = [token for token in forbidden if token in ps]
+          if found:
+              raise SystemExit("Built-in preset UI still present in Pause panel: " + ", ".join(found))
+
+          required = (
+              'text = "PILIH FOLDER"',
+              "fun refresh(uriText: String?)",
+              "selected_file_uri",
+              "DocumentsContract.getTreeDocumentId",
+              "KoxShaderPanel.show(this)"
+          )
+          missing = [token for token in required if token not in (ps + gs)]
+          if missing:
+              raise SystemExit("Folder-based Pause SHADER panel incomplete: " + ", ".join(missing))
+
+          gs_count = gs.count("KoxShaderPanel.show(this)")
+          if gs_count != 1:
+              raise SystemExit(f"Expected one gameplay Pause SHADER route, found {gs_count}")
+          game.write_text(gs, encoding="utf-8")
+          print("Verified gameplay slide menu -> Pause -> SHADER opens folder browser only.")
+          print("Verified built-in presets absent; folder scan and file selection retained.")
+          PY
+
       - name: Apply KOX navy-gold launcher UI
         run: |
           python3 ui/apply_navy_gold_ui.py upstream
