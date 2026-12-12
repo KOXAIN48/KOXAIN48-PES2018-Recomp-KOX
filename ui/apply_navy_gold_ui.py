@@ -49,8 +49,11 @@ updated, count = re.subn(
     'android:screenOrientation="sensorLandscape"',
     text,
 )
-if count < 1:
-    raise SystemExit("Orientation patch guard failed: no fullUser activities found")
+# This workflow may already have normalized every activity in an earlier
+# widescreen step. Treat that state as success; fail only if neither the
+# original nor the intended landscape orientation exists.
+if count == 0 and 'android:screenOrientation="sensorLandscape"' not in text:
+    raise SystemExit("Orientation patch guard failed: no supported activity orientation found")
 manifest.write_text(updated, encoding="utf-8")
 
 # Recolor the shared AppCompat theme, dialogs and system bars. Keep all existing
