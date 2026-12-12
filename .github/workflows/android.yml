@@ -4,7 +4,7 @@ on:
   workflow_dispatch: {}
   push:
     branches:
-      - kox-fps-hud-label
+      - experiment-skip-replay-fps375
 
 permissions:
   contents: read
@@ -2701,6 +2701,22 @@ jobs:
           echo "Keeping the freshly compiled KOX library so FPS/VSync pacing changes are included."
           echo "::warning::The separate prebuilt Skip Replay libpes17.so override is not applied to this experimental frame-pacing build."
 
+      - name: Install verified Skip Replay library for FPS #375 experiment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/skip-replay"
+          gh release download skip-replay-lib --repo KOXAIN48/KOXAIN48-PES2018-Recomp-KOX --pattern libpes17.so --dir "$RUNNER_TEMP/skip-replay"
+          test -s "$RUNNER_TEMP/skip-replay/libpes17.so"
+          ACTUAL_SHA256=$(sha256sum "$RUNNER_TEMP/skip-replay/libpes17.so" | awk '{print $1}')
+          EXPECTED_SHA256=fd637a9145d5dd748b22ee4068def8522eb98098e20403f743271c59960d413f
+          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
+          readelf -h "$RUNNER_TEMP/skip-replay/libpes17.so" | grep -q 'AArch64'
+          cp "$RUNNER_TEMP/skip-replay/libpes17.so" upstream/prebuilt/arm64-v8a/libpes17.so
+          echo "Installed verified Skip Replay native library for experimental APK."
+
+
       - name: Prioritize reliable Maven Central mirrors
         working-directory: upstream
         shell: bash
@@ -2755,6 +2771,13 @@ jobs:
           ./gradlew --no-daemon --stacktrace \
             -PprebuiltNative="$GITHUB_WORKSPACE/upstream/prebuilt" \
             :app:assembleRelease
+
+          APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$APK"
+          unzip -p "$APK" lib/arm64-v8a/libpes17.so > "$RUNNER_TEMP/packaged-libpes17.so"
+          PACKAGED_SHA256=$(sha256sum "$RUNNER_TEMP/packaged-libpes17.so" | awk '{print $1}')
+          test "$PACKAGED_SHA256" = fd637a9145d5dd748b22ee4068def8522eb98098e20403f743271c59960d413f
+          echo "APK contains the verified Skip Replay libpes17.so."
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
