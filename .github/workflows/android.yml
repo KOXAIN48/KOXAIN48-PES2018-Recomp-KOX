@@ -177,7 +177,7 @@ jobs:
               print(f"{name}: {'OK' if ok else 'MISSING'}")
           if not all(checks.values()):
               raise SystemExit("KOX VM-reference frame pacing port verification failed")
-          print("VM GAMEDROID reference adapted to KOX source; no libmain*.so replacement.")
+          print("VM GAMEDROID FPS/VSync controls ported; build 375 separately tests JP libmain105.so replacement.")
           PY
 
       - name: Preflight embedded Python patch scripts
@@ -2701,20 +2701,32 @@ jobs:
           echo "Keeping the freshly compiled KOX library so FPS/VSync pacing changes are included."
           echo "::warning::The separate prebuilt Skip Replay libpes17.so override is not applied to this experimental frame-pacing build."
 
-      - name: Install verified Skip Replay library for FPS #375 experiment
+      - name: Replace KOX native library with JP libmain105.so for build 375
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/skip-replay"
-          gh release download skip-replay-lib --repo KOXAIN48/KOXAIN48-PES2018-Recomp-KOX --pattern libpes17.so --dir "$RUNNER_TEMP/skip-replay"
-          test -s "$RUNNER_TEMP/skip-replay/libpes17.so"
-          ACTUAL_SHA256=$(sha256sum "$RUNNER_TEMP/skip-replay/libpes17.so" | awk '{print $1}')
-          EXPECTED_SHA256=fd637a9145d5dd748b22ee4068def8522eb98098e20403f743271c59960d413f
-          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
-          readelf -h "$RUNNER_TEMP/skip-replay/libpes17.so" | grep -q 'AArch64'
-          cp "$RUNNER_TEMP/skip-replay/libpes17.so" upstream/prebuilt/arm64-v8a/libpes17.so
-          echo "Installed verified Skip Replay native library for experimental APK."
+          mkdir -p "$RUNNER_TEMP/jp-reference"
+          gh release download vm-fps-reference --repo KOXAIN48/KOXAIN48-PES2018-Recomp-KOX --pattern VM_GAMEDROID_FPS_REFERENCE.zip --dir "$RUNNER_TEMP/jp-reference"
+          python3 - "$RUNNER_TEMP/jp-reference/VM_GAMEDROID_FPS_REFERENCE.zip" "$RUNNER_TEMP/jp-reference/libmain105.so" <<'PY'
+          import sys, zipfile
+          from pathlib import Path
+          archive, output = Path(sys.argv[1]), Path(sys.argv[2])
+          with zipfile.ZipFile(archive) as z:
+              matches = [n for n in z.namelist() if Path(n).name == "libmain105.so"]
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected exactly one libmain105.so in JP reference ZIP; found {len(matches)}")
+              info = z.getinfo(matches[0])
+              if info.file_size <= 0:
+                  raise SystemExit("JP libmain105.so is empty")
+              output.write_bytes(z.read(info))
+          PY
+          test -s "$RUNNER_TEMP/jp-reference/libmain105.so"
+          readelf -h "$RUNNER_TEMP/jp-reference/libmain105.so" | grep -q 'AArch64'
+          cp "$RUNNER_TEMP/jp-reference/libmain105.so" upstream/prebuilt/arm64-v8a/libpes17.so
+          sha256sum upstream/prebuilt/arm64-v8a/libpes17.so | awk '{print $1}' > "$RUNNER_TEMP/jp-reference/libmain105.sha256"
+          echo "JP libmain105.so installed under Android's expected libpes17.so filename."
+          echo "This is a library-swap experiment; KOX-native recompilation is intentionally overridden."
 
 
       - name: Prioritize reliable Maven Central mirrors
@@ -2776,8 +2788,10 @@ jobs:
           test -n "$APK"
           unzip -p "$APK" lib/arm64-v8a/libpes17.so > "$RUNNER_TEMP/packaged-libpes17.so"
           PACKAGED_SHA256=$(sha256sum "$RUNNER_TEMP/packaged-libpes17.so" | awk '{print $1}')
-          test "$PACKAGED_SHA256" = fd637a9145d5dd748b22ee4068def8522eb98098e20403f743271c59960d413f
-          echo "APK contains the verified Skip Replay libpes17.so."
+          EXPECTED_SHA256=$(cat "$RUNNER_TEMP/jp-reference/libmain105.sha256")
+          test "$PACKAGED_SHA256" = "$EXPECTED_SHA256"
+          readelf -h "$RUNNER_TEMP/packaged-libpes17.so" | grep -q 'AArch64'
+          echo "APK contains the JP libmain105.so payload under libpes17.so."
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
