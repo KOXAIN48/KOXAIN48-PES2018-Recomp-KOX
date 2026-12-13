@@ -2653,36 +2653,17 @@ jobs:
         run: |
           python3 ui/validate_native_ui.py upstream/android/app/src/main
 
-      - name: Restore matching native ARM64 library
-        id: native-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: upstream/prebuilt/arm64-v8a/libpes17.so
-          key: ${{ runner.os }}-pes2018-native-arm64-balanced-${{ hashFiles('upstream/**/*.cpp', 'upstream/**/*.h', 'upstream/**/*.toml', 'upstream/**/*.py', 'upstream/build.sh', 'upstream/GAME/default.xex') }}
-
-      - name: Recompile PES2018 XEX and build native ARM64 library
-        if: steps.native-cache.outputs.cache-hit != 'true'
+      - name: Restore verified Skip Replay ARM64 library
         working-directory: upstream
-        env:
-          JOBS: '2'
-          PROFILE: balanced
-          DIAGNOSTICS: 'OFF'
-          CCACHE: '1'
-          CCACHE_DIR: ~/.cache/ccache
+        shell: bash
         run: |
-          chmod +x ./build.sh
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-          GAME="$PWD/GAME" ./build.sh
-          test -s build-android/libpes17.so
+          set -euo pipefail
           mkdir -p prebuilt/arm64-v8a
-          cp build-android/libpes17.so prebuilt/arm64-v8a/libpes17.so
-
-      - name: Save native ARM64 library cache
-        if: steps.native-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: upstream/prebuilt/arm64-v8a/libpes17.so
-          key: ${{ runner.os }}-pes2018-native-arm64-balanced-${{ hashFiles('upstream/**/*.cpp', 'upstream/**/*.h', 'upstream/**/*.toml', 'upstream/**/*.py', 'upstream/build.sh', 'upstream/GAME/default.xex') }}
+          asset_url="$(curl -fsSL https://api.github.com/repos/KOXAIN48/KOXAIN48-PES2018-Recomp-KOX/releases/tags/skip-replay-lib | jq -r '.assets[] | select(.name == "libpes17.so") | .browser_download_url' | head -n 1)"
+          test -n "$asset_url" || { echo "libpes17.so not found in skip-replay-lib release"; exit 1; }
+          curl -fL --retry 3 "$asset_url" -o prebuilt/arm64-v8a/libpes17.so
+          echo "fd637a9145d5dd748b22ee4068def8522eb98098e20403f743271c59960d413f  prebuilt/arm64-v8a/libpes17.so" | sha256sum -c -
+          echo "Verified Skip Replay native library restored."
 
       - name: Package native ARM64 runtime dependency
         working-directory: upstream
