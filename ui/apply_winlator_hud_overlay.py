@@ -7,9 +7,18 @@ s = game.read_text(encoding="utf-8")
 
 # Port Winlator Modern's actual interaction model: direct drag, saved X/Y,
 # tap-to-switch horizontal/vertical, scale and background alpha.
-touch_pattern = re.compile(
-    r"(?ms)^ {18}// kox_fps_hud_drag:.*?^ {18}\}\n"
-)
+touch_marker = "// kox_fps_hud_drag:"
+if touch_marker not in s:
+    raise SystemExit("Winlator HUD drag marker not found")
+touch_start = s.rfind("\n", 0, s.index(touch_marker)) + 1
+touch_end_anchor = 'statsText.translationY = hudPositionStore.getFloat("ty", 0f)'
+touch_end_pos = s.find(touch_end_anchor, touch_start)
+if touch_end_pos < 0:
+    raise SystemExit("Winlator HUD legacy position restore block end not found")
+touch_close_line = s.find("\n", touch_end_pos)
+touch_close_end = s.find("\n", touch_close_line + 1)
+if touch_close_line < 0 or touch_close_end < 0:
+    raise SystemExit("Winlator HUD legacy position restore block is incomplete")
 touch = r'''                  // Winlator Modern interaction: drag anywhere; resize from lower-right.
                   // Coordinates are stored in the HUD parent coordinate space, not translations.
                   val hudPositionStore = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
@@ -101,10 +110,7 @@ touch = r'''                  // Winlator Modern interaction: drag anywhere; res
                       }
                   }
 '''
-m = list(touch_pattern.finditer(s))
-if len(m) != 1:
-    raise SystemExit(f"Winlator HUD touch block guard failed: expected 1 block, found {len(m)}")
-s = touch_pattern.sub(lambda _: touch, s, count=1)
+s = s[:touch_start] + touch + s[touch_close_end + 1:]
 
 # Use Winlator's per-metric palette and behavior, with KOX's saved appearance controls.
 color_method = r'''    // Winlator Modern metric palette: individual Paint-equivalent colors for each label.
