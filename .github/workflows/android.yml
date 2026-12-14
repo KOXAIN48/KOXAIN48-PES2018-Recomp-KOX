@@ -56,26 +56,10 @@ jobs:
 
           settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
           ss = settings.read_text(encoding="utf-8")
-          old_fps = """        // FPS cap is a discrete 1-FPS picker (30..120), not a drag slider.
-                      val fpsLabel: TextView = findViewById(R.id.fps_limit_label)
-                      findViewById<SeekBar>(R.id.fps_limit).visibility = android.view.View.GONE
-                      fun refreshFpsLabel() { fpsLabel.text = getString(R.string.fps_limit, prefs.fpsLimit) }
-                      refreshFpsLabel()
-                      fpsLabel.isClickable = true
-                      fpsLabel.setOnClickListener {
-                          val fpsValues = (30..120).toList()
-                          AlertDialog.Builder(this)
-                              .setTitle("FPS Limit")
-                              .setSingleChoiceItems(fpsValues.map { "$it FPS" }.toTypedArray(),
-                                  (prefs.fpsLimit - 30).coerceIn(0, fpsValues.lastIndex)) { dialog, which ->
-                                  prefs.fpsLimit = fpsValues[which]
-                                  refreshFpsLabel()
-                                  presetTouched()
-                                  dialog.dismiss()
-                              }
-                              .setNegativeButton(android.R.string.cancel, null)
-                              .show()
-                      }"""
+          old_fps = """        bar(R.id.fps_limit, R.id.fps_limit_label, 6, (prefs.fpsLimit - 30) / 5,
+                      { if (it == 6) getString(R.string.fps_limit_off) else getString(R.string.fps_limit, 30 + it * 5) }) {
+                      prefs.fpsLimit = 30 + it * 5; presetTouched()
+                  }"""
           new_fps = """        bar(R.id.fps_limit, R.id.fps_limit_label, 90, (prefs.fpsLimit - 30).coerceIn(0, 90),
                       { getString(R.string.fps_limit, 30 + it) }) {
                       prefs.fpsLimit = 30 + it; presetTouched()
@@ -83,11 +67,9 @@ jobs:
           if old_fps in ss:
               ss = ss.replace(old_fps, new_fps, 1)
           elif "bar(R.id.fps_limit, R.id.fps_limit_label, 90," not in ss:
-              raise SystemExit("FPS slider replacement anchor not found")
-          if "bar(R.id.fps_limit, R.id.fps_limit_label, 90," not in ss or "30 + it; presetTouched()" not in ss:
+              raise SystemExit("FPS slider source anchor mismatch: expected upstream 5-FPS slider")
+          if "bar(R.id.fps_limit, R.id.fps_limit_label, 90," not in ss or "prefs.fpsLimit = 30 + it" not in ss:
               raise SystemExit("Sequential 1-FPS slider verification failed")
-          if "val fpsValues = (30..120).toList()" not in ss or "findViewById<SeekBar>(R.id.fps_limit).visibility" not in ss:
-              raise SystemExit("Sequential 1-FPS selector verification failed")
           if "switch(R.id.vsync_enabled, prefs.vsyncEnabled)" not in ss:
               marker = "        switch(R.id.prefer60, prefs.prefer60Hz) { prefs.prefer60Hz = it }"
               if ss.count(marker) != 1:
@@ -129,7 +111,7 @@ jobs:
                   raise SystemExit("VSync strings insertion anchor missing")
               st = st[:i] + '    <string name="vsync_enabled">Vulkan VSync</string>\n    <string name="vsync_enabled_hint">On: synchronize frames with the display. Off: use mailbox or immediate presentation when the GPU driver supports it; tearing or uneven pacing may occur.</string>\n' + st[i:]
           st = st.replace("store.getInt(KEY_FPS_LIMIT, 60).coerceIn(30, 60)", "store.getInt(KEY_FPS_LIMIT, 60).coerceIn(30, 120)")
-          st = st.replace("30 to 60\\n     * in steps of 5", "30 to 120\\n     * in steps of 1")
+          st = st.replace("30 to 60\n     * in steps of 5", "30 to 120\n     * in steps of 1")
           st = st.replace("Drag to set the frame rate limit.", "Use the FPS slider to set any limit from 30 to 120 FPS in 1-FPS steps.")
           st = st.replace("limits it to this many frames a second. Lower is cooler and longer-lasting. On a 60 Hz screen 30 gives the most even motion; 35 to 55 can judder.", "limits it to this many frames a second. 90/120 require a display mode at that refresh rate and enough GPU/CPU headroom; higher caps do not guarantee higher real FPS.")
           strings.write_text(st, encoding="utf-8")
@@ -194,7 +176,7 @@ jobs:
 
           # Validate the generated source modifications before compiling.
           checks = {
-              "FPS cap supports 30..120": "coerceIn(30, 120)" in ps and "bar(R.id.fps_limit, R.id.fps_limit_label, 18" in ss,
+              "FPS cap supports 30..120": "coerceIn(30, 120)" in ps and "bar(R.id.fps_limit, R.id.fps_limit_label, 90" in ss,
               "VSync persisted and wired": "vsync_enabled" in ps and 'PES_VSYNC' in gs and 'android:id="@+id/vsync_enabled"' in xml,
               "VSync present modes": "VK_PRESENT_MODE_MAILBOX_KHR" in p and "VK_PRESENT_MODE_IMMEDIATE_KHR" in p,
               "FPS env alias": 'env::Number("PES_FPS_LIMIT"' in fr,
