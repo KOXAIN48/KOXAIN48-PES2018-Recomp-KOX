@@ -95,8 +95,8 @@ touch = r'''                  // Winlator Modern interaction: drag anywhere; res
                                       // Winlator Modern switches horizontal / vertical with a tap.
                                       val horizontal = hudPositionStore.getBoolean("horizontal", true)
                                       hudPositionStore.edit().putBoolean("horizontal", !horizontal).apply()
-                                      view.isSingleLine = !horizontal
-                                      view.maxLines = if (!horizontal) 1 else 16
+                                      statsText.setSingleLine(!horizontal)
+                                      statsText.maxLines = if (!horizontal) 1 else 16
                                       view.requestLayout()
                                   }
                               }
