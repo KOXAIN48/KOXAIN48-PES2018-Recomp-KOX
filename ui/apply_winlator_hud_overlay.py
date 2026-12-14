@@ -128,15 +128,15 @@ color_method = r'''    // Winlator Modern metric palette: individual Paint-equiv
                   fun metricColor(key: String, fallback: Int) =
                       swatches[appearance.getInt(key, fallback).coerceIn(0, swatches.lastIndex)]
                   val palette = listOf(
-                      Regex("(?i)GPU Name") to metricColor("color_gpu_name", 9),
-                      Regex("(?i)GPU") to metricColor("color_gpu", 2),
-                      Regex("(?i)FPS") to metricColor("color_fps", 0),
-                      Regex("(?i)CPU") to metricColor("color_cpu", 1),
-                      Regex("(?i)RAM") to metricColor("color_ram", 5),
-                      Regex("(?i)Tex") to metricColor("color_texture", 4),
-                      Regex("(?i)Renderer|Vulkan") to metricColor("color_renderer", 3),
+                      Regex("(?i)GPU") to metricColor("color_gpu", 3),
+                      Regex("(?i)GPU Name") to metricColor("color_gpu_name", 8),
+                      Regex("(?i)FPS") to metricColor("color_fps", 1),
+                      Regex("(?i)CPU") to metricColor("color_cpu", 2),
+                      Regex("(?i)RAM") to metricColor("color_ram", 9),
+                      Regex("(?i)Tex") to metricColor("color_texture", 3),
+                      Regex("(?i)Renderer|Vulkan") to metricColor("color_renderer", 4),
                       Regex("(?i)Temp|BAT|°C") to metricColor("color_temperature", 6),
-                      Regex("(?i)PWR|Power") to metricColor("color_power", 7),
+                      Regex("(?i)PWR|Power") to metricColor("color_power", 5),
                       Regex("(?i)Shaders?") to metricColor("color_shader", 10),
                   )
                   for ((pattern, color) in palette) {
@@ -276,13 +276,13 @@ appearance_insert = r'''                          content.addView(horizontal)
                           }
                           addHudColorPicker("Background color", "bg_color_index", 0)
                           addHudColorPicker("Border color", "border_color_index", 0)
-                          addHudColorPicker("FPS label color", "color_fps", 0)
-                          addHudColorPicker("GPU label color", "color_gpu", 2)
-                          addHudColorPicker("CPU label color", "color_cpu", 1)
-                          addHudColorPicker("RAM label color", "color_ram", 5)
-                          addHudColorPicker("Renderer label color", "color_renderer", 3)
+                          addHudColorPicker("FPS label color", "color_fps", 1)
+                          addHudColorPicker("GPU label color", "color_gpu", 3)
+                          addHudColorPicker("CPU label color", "color_cpu", 2)
+                          addHudColorPicker("RAM label color", "color_ram", 9)
+                          addHudColorPicker("Renderer label color", "color_renderer", 4)
                           addHudColorPicker("Temperature label color", "color_temperature", 6)
-                          addHudColorPicker("Power label color", "color_power", 7)
+                          addHudColorPicker("Power label color", "color_power", 5)
                           val fontFamilySpinner = android.widget.Spinner(this@GameActivity).apply {
                               adapter = android.widget.ArrayAdapter(
                                   this@GameActivity,
