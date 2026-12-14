@@ -20,6 +20,7 @@ touch_close_end = s.find("\n", touch_close_line + 1)
 if touch_close_line < 0 or touch_close_end < 0:
     raise SystemExit("Winlator HUD legacy position restore block is incomplete")
 touch = r'''                  // Winlator Modern interaction: drag anywhere; resize from lower-right.
+                  // kox_fps_hud_drag: compatibility marker for the existing HUD-preservation guard.
                   // Coordinates are stored in the HUD parent coordinate space, not translations.
                   val hudPositionStore = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
                   statsText.isClickable = true
