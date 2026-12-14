@@ -86,16 +86,16 @@ if 'android:id="@+id/kox_patch_library"' not in pl:
 import_layout = upstream / "android/app/src/main/res/layout/activity_patch_import.xml"
 il = import_layout.read_text(encoding="utf-8")
 if 'android:id="@+id/kox_open_patch_library"' not in il:
-    # step_summary is a LinearLayout, not a TextView. Anchor the shortcut
-    # after the summary_source TextView inside its SettingGroup.
-    summary_anchor = 'android:id="@+id/summary_source"'
+    # Insert at the beginning of the summary container. The upstream
+    # summary_source view is self-closing, so it has no closing TextView tag.
+    summary_anchor = 'android:id="@+id/step_summary"'
     pos = il.find(summary_anchor)
     if pos < 0:
-        raise SystemExit("Patch import summary source anchor not found.")
-    close = il.find("</TextView>", pos)
-    if close < 0:
-        raise SystemExit("Patch import summary source TextView closing tag not found.")
-    close += len("</TextView>")
+        raise SystemExit("Patch import summary container anchor not found.")
+    insert_at = il.find(">", pos)
+    if insert_at < 0:
+        raise SystemExit("Patch import summary container opening tag is malformed.")
+    insert_at += 1
     shortcut = """
                     <Button
                         android:id="@+id/kox_open_patch_library"
@@ -105,7 +105,7 @@ if 'android:id="@+id/kox_open_patch_library"' not in il:
                         android:layout_marginTop="6dp"
                         android:layout_marginBottom="6dp"
                         android:text="KOX PATCH LIBRARY  •  MANAGE MULTIPLE PATCHES" />"""
-    il = il[:close] + shortcut + il[close:]
+    il = il[:insert_at] + shortcut + il[insert_at:]
     import_layout.write_text(il, encoding="utf-8")
 
 import_activity = upstream / "android/app/src/main/java/com/pes2017/recomp/PatchImportActivity.kt"
