@@ -93,8 +93,8 @@ class KoxPatchLibraryActivity : AppCompatActivity() {
         if (snapshot.patches.isEmpty()) addLabel("Belum ada patch. Pilih IMPORT FOLDER dan arahkan ke folder hasil ekstrak yang berisi CPK serta DpFileList.bin.")
         snapshot.patches.forEachIndexed { index, patch ->
             val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(panelColor) }
-            val title = TextView(this).apply { text = patch.name; textSize = 17f; setTextColor(gold); setTypeface(null, 1) }
-            val meta = TextView(this).apply { text = "${patch.cpks.size} CPK • DpFileList: ${if (patch.hasDpFileList) "ADA" else "TIDAK ADA"}"; textSize = 12f; setTextColor(muted); setPadding(0, dp(4), 0, dp(8)) }
+            val title = TextView(this).apply { text = patch.name; textSize = 17f; setTextColor(goldColor); setTypeface(null, 1) }
+            val meta = TextView(this).apply { text = "${patch.cpks.size} CPK • DpFileList: ${if (patch.hasDpFileList) "ADA" else "TIDAK ADA"}"; textSize = 12f; setTextColor(mutedColor); setPadding(0, dp(4), 0, dp(8)) }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(actionButton(if (patch.enabled) "ON" else "OFF") { library.setEnabled(patch.id, !patch.enabled); render() }, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(actionButton("↑") { library.move(patch.id, -1); render() }, LinearLayout.LayoutParams(0, -2, 0.5f))
