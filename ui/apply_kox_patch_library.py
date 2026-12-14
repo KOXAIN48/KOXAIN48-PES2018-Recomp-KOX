@@ -86,14 +86,16 @@ if 'android:id="@+id/kox_patch_library"' not in pl:
 import_layout = upstream / "android/app/src/main/res/layout/activity_patch_import.xml"
 il = import_layout.read_text(encoding="utf-8")
 if 'android:id="@+id/kox_open_patch_library"' not in il:
-    summary_anchor = '                    android:id="@+id/step_summary"'
+    # step_summary is a LinearLayout, not a TextView. Anchor the shortcut
+    # after the summary_source TextView inside its SettingGroup.
+    summary_anchor = 'android:id="@+id/summary_source"'
     pos = il.find(summary_anchor)
     if pos < 0:
-        raise SystemExit("Patch import summary anchor not found.")
-    close = il.find('                    </TextView>', pos)
+        raise SystemExit("Patch import summary source anchor not found.")
+    close = il.find("</TextView>", pos)
     if close < 0:
-        raise SystemExit("Patch import summary heading not found.")
-    close += len('                    </TextView>')
+        raise SystemExit("Patch import summary source TextView closing tag not found.")
+    close += len("</TextView>")
     shortcut = """
                     <Button
                         android:id="@+id/kox_open_patch_library"
