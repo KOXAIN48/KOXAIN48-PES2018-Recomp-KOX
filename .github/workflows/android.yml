@@ -2099,6 +2099,11 @@ jobs:
           print("Quick Graphics theme, 30-120 FPS control and HUD touch target patched.")
           PY
 
+      - name: Apply Winlator Modern HUD position, scale, background and metric styling
+        working-directory: upstream
+        run: |
+          python3 ../ui/apply_winlator_hud_overlay.py
+
       - name: Install dedicated KOX LIVE SHADER pause panel
         working-directory: upstream
         shell: bash
