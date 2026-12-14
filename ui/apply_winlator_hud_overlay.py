@@ -255,10 +255,7 @@ appearance_replacement = "\n".join(
 s = s[:appearance_start] + appearance_replacement + "\n" + s[appearance_end:]
 
 # Add the Winlator scale/opacity/background and position/size controls to Appearance.
-appearance_insert_anchor = '''                          content.addView(horizontal)
-                          AlertDialog.Builder(this@GameActivity)'''
-appearance_insert = r'''                          content.addView(horizontal)
-                          addSlider("HUD scale (Winlator 0x–2x)", "hud_scale", 0, 100, 50)
+appearance_insert = r'''                          addSlider("HUD scale (Winlator 0x–2x)", "hud_scale", 0, 100, 50)
                           addSlider("Panel width (0 = Auto)", "width_pct", 0, 100, 0)
                           addSlider("Panel height dp (0 = Auto)", "height_dp", 0, 180, 0)
                           addSlider("Panel padding", "padding", 0, 24, 6)
@@ -316,10 +313,15 @@ appearance_insert = r'''                          content.addView(horizontal)
                           }
                           content.addView(TextView(this@GameActivity).apply { text = "Font family"; setTextColor(Color.WHITE) })
                           content.addView(fontFamilySpinner)
-                          AlertDialog.Builder(this@GameActivity)'''
-if appearance_insert_anchor not in s:
-    raise SystemExit("HUD Appearance controls insertion anchor missing")
-s = s.replace(appearance_insert_anchor, appearance_insert, 1)
+'''
+horizontal_line = "content.addView(horizontal)"
+horizontal_pos = s.find(horizontal_line)
+if horizontal_pos < 0:
+    raise SystemExit("HUD horizontal appearance switch anchor not found")
+horizontal_line_end = s.find("\n", horizontal_pos)
+if horizontal_line_end < 0:
+    raise SystemExit("HUD horizontal appearance switch line is incomplete")
+s = s[:horizontal_line_end + 1] + appearance_insert + s[horizontal_line_end + 1:]
 
 # Keep the output idempotent and verify the critical behavior is present.
 checks = {
