@@ -56,34 +56,36 @@ jobs:
 
           settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
           ss = settings.read_text(encoding="utf-8")
-          old_fps = """        bar(R.id.fps_limit, R.id.fps_limit_label, 6, (prefs.fpsLimit - 30) / 5,
-                      { if (it == 6) getString(R.string.fps_limit_off) else getString(R.string.fps_limit, 30 + it * 5) }) {
-                      prefs.fpsLimit = 30 + it * 5; presetTouched()
-                  }"""
-          new_fps = """        // FPS cap is a discrete 1-FPS picker (30..120), not a drag slider.
-                  val fpsLabel: TextView = findViewById(R.id.fps_limit_label)
-                  findViewById<SeekBar>(R.id.fps_limit).visibility = android.view.View.GONE
-                  fun refreshFpsLabel() { fpsLabel.text = getString(R.string.fps_limit, prefs.fpsLimit) }
-                  refreshFpsLabel()
-                  fpsLabel.isClickable = true
-                  fpsLabel.setOnClickListener {
-                      val fpsValues = (30..120).toList()
-                      AlertDialog.Builder(this)
-                          .setTitle("FPS Limit")
-                          .setSingleChoiceItems(fpsValues.map { "$it FPS" }.toTypedArray(),
-                              (prefs.fpsLimit - 30).coerceIn(0, fpsValues.lastIndex)) { dialog, which ->
-                              prefs.fpsLimit = fpsValues[which]
-                              refreshFpsLabel()
-                              presetTouched()
-                              dialog.dismiss()
-                          }
-                          .setNegativeButton(android.R.string.cancel, null)
-                          .show()
+          old_fps = """        // FPS cap is a discrete 1-FPS picker (30..120), not a drag slider.
+                      val fpsLabel: TextView = findViewById(R.id.fps_limit_label)
+                      findViewById<SeekBar>(R.id.fps_limit).visibility = android.view.View.GONE
+                      fun refreshFpsLabel() { fpsLabel.text = getString(R.string.fps_limit, prefs.fpsLimit) }
+                      refreshFpsLabel()
+                      fpsLabel.isClickable = true
+                      fpsLabel.setOnClickListener {
+                          val fpsValues = (30..120).toList()
+                          AlertDialog.Builder(this)
+                              .setTitle("FPS Limit")
+                              .setSingleChoiceItems(fpsValues.map { "$it FPS" }.toTypedArray(),
+                                  (prefs.fpsLimit - 30).coerceIn(0, fpsValues.lastIndex)) { dialog, which ->
+                                  prefs.fpsLimit = fpsValues[which]
+                                  refreshFpsLabel()
+                                  presetTouched()
+                                  dialog.dismiss()
+                              }
+                              .setNegativeButton(android.R.string.cancel, null)
+                              .show()
+                      }"""
+          new_fps = """        bar(R.id.fps_limit, R.id.fps_limit_label, 90, (prefs.fpsLimit - 30).coerceIn(0, 90),
+                      { getString(R.string.fps_limit, 30 + it) }) {
+                      prefs.fpsLimit = 30 + it; presetTouched()
                   }"""
           if old_fps in ss:
               ss = ss.replace(old_fps, new_fps, 1)
-          elif "val fpsValues = (30..120).toList()" not in ss:
-              raise SystemExit("FPS selector replacement anchor not found")
+          elif "bar(R.id.fps_limit, R.id.fps_limit_label, 90," not in ss:
+              raise SystemExit("FPS slider replacement anchor not found")
+          if "bar(R.id.fps_limit, R.id.fps_limit_label, 90," not in ss or "30 + it; presetTouched()" not in ss:
+              raise SystemExit("Sequential 1-FPS slider verification failed")
           if "val fpsValues = (30..120).toList()" not in ss or "findViewById<SeekBar>(R.id.fps_limit).visibility" not in ss:
               raise SystemExit("Sequential 1-FPS selector verification failed")
           if "switch(R.id.vsync_enabled, prefs.vsyncEnabled)" not in ss:
