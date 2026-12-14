@@ -2130,6 +2130,169 @@ jobs:
         run: |
           python3 ../ui/apply_winlator_hud_overlay.py
 
+      - name: Move live FPS lock into the scrollable left FPS HUD panel
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          # Remove the separate FPS slider from Graphics & Performance.
+          quick = Path("android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt")
+          q = quick.read_text(encoding="utf-8")
+          q = q.replace('''        val fpsText = label("")
+                  val fps = SeekBar(activity).apply { max = 18 }
+          ''', '')
+          q = q.replace('''            fpsText.text = activity.getString(R.string.qg_fps, v.fps)
+          ''', '')
+          q = q.replace('''            fps.progress = ((v.fps - 30) / 5).coerceIn(0, 18)
+          ''', '')
+          q = re.sub(
+              r'(?ms)^        fps\.setOnSeekBarChangeListener\(object : SeekBar\.OnSeekBarChangeListener \{.*?^        \}\)\n',
+              '',
+              q,
+              count=1,
+          )
+          q = q.replace('''        column.addView(fpsText); column.addView(fps)
+          ''', '')
+          if "val fps = SeekBar(activity)" in q or "column.addView(fpsText)" in q or "fps.setOnSeekBarChangeListener" in q:
+              raise SystemExit("FPS control remains in Graphics & Performance")
+          quick.write_text(q, encoding="utf-8")
+
+          # The FPS HUD owns the live FPS lock control, at the bottom of its scrollable panel.
+          game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+          g = game.read_text(encoding="utf-8")
+          add_anchor = '''                  checklist.addView(appearanceButton, LinearLayout.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                  ))
+          '''
+          fps_control = '''                  checklist.addView(appearanceButton, LinearLayout.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                  ))
+
+                  val fpsLockLabel = TextView(this).apply {
+                      text = "FPS LOCK: ${prefs.fpsLimit.coerceIn(30, 120)}"
+                      setTextColor(Color.WHITE)
+                      textSize = 14f
+                      setPadding(0, pad(14), 0, pad(4))
+                  }
+                  checklist.addView(fpsLockLabel)
+                  checklist.addView(SeekBar(this).apply {
+                      max = 90
+                      progress = (prefs.fpsLimit.coerceIn(30, 120) - 30)
+                      setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                          override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                              if (!fromUser) return
+                              val limit = value + 30
+                              fpsLockLabel.text = "FPS LOCK: $limit"
+                              prefs.fpsLimit = limit
+                              // Update the running native limiter immediately; no match restart.
+                              runCatching { NativeBridge.nativeSetOption("PES17_FPS_LIMIT", limit.toString()) }
+                          }
+                          override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                          override fun onStopTrackingTouch(bar: SeekBar) = Unit
+                      })
+                  })
+          '''
+          if "FPS LOCK:" not in g:
+              if g.count(add_anchor) != 1:
+                  raise SystemExit("FPS HUD bottom insertion anchor mismatch")
+              g = g.replace(add_anchor, fps_control, 1)
+
+          old_view = '''                      .setTitle(R.string.hud_menu)
+                      .setView(checklist)
+                      .setPositiveButton(android.R.string.ok, null)'''
+          new_view = '''                      .setTitle(R.string.hud_menu)
+                      .setView(android.widget.ScrollView(this).apply {
+                          isFillViewport = true
+                          addView(checklist)
+                      })
+                      .setPositiveButton(android.R.string.ok, null)'''
+          if old_view in g:
+              g = g.replace(old_view, new_view, 1)
+          elif ".setView(android.widget.ScrollView(this)" not in g:
+              raise SystemExit("FPS HUD scroll container anchor mismatch")
+
+          old_window = '''                      window.setLayout(
+                          minOf(pad(420), (resources.displayMetrics.widthPixels * 0.92f).roundToInt()),
+                          ViewGroup.LayoutParams.WRAP_CONTENT,
+                      )'''
+          new_window = '''                      // Compact, left-anchored panel; long metric lists and FPS lock scroll vertically.
+                      window.setGravity(android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL)
+                      window.setLayout(
+                          minOf(pad(330), (resources.displayMetrics.widthPixels * 0.88f).roundToInt()),
+                          (resources.displayMetrics.heightPixels * 0.88f).roundToInt(),
+                      )'''
+          if old_window in g:
+              g = g.replace(old_window, new_window, 1)
+          elif "window.setGravity(android.view.Gravity.START" not in g:
+              raise SystemExit("FPS HUD left panel sizing anchor mismatch")
+
+          if "FPS LOCK:" not in g or 'NativeBridge.nativeSetOption("PES17_FPS_LIMIT", limit.toString())' not in g:
+              raise SystemExit("Live FPS lock control verification failed")
+          game.write_text(g, encoding="utf-8")
+
+          # Make the native frame limiter mutable and atomic while the match is running.
+          rate = Path("runtime/frame_rate.h")
+          h = rate.read_text(encoding="utf-8")
+          if "#include <atomic>" not in h:
+              h = h.replace("#include <algorithm>", "#include <algorithm>\n#include <atomic>")
+          old_limit = '''    inline uint32_t Limit()
+              {
+                  static const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES17_FPS_LIMIT", kConsole), 1000));
+                  return limit;
+              }'''
+          new_limit = '''    inline std::atomic<uint32_t>& RuntimeLimit()
+              {
+                  static std::atomic<uint32_t> limit{
+                      uint32_t(std::min<uint64_t>(env::Number("PES17_FPS_LIMIT", kConsole), 1000))
+                  };
+                  return limit;
+              }
+
+              inline uint32_t Limit()
+              {
+                  return RuntimeLimit().load(std::memory_order_relaxed);
+              }
+
+              // Safe to update from the Android UI thread while the renderer is presenting.
+              inline void SetLimit(uint32_t value)
+              {
+                  RuntimeLimit().store(std::clamp(value, 30u, 120u), std::memory_order_relaxed);
+              }'''
+          if old_limit in h:
+              h = h.replace(old_limit, new_limit, 1)
+          elif "inline void SetLimit(uint32_t value)" not in h:
+              raise SystemExit("Frame-rate runtime limit source anchor mismatch")
+          rate.write_text(h, encoding="utf-8")
+
+          # nativeSetOption remains the persistence/environment bridge and now also updates
+          # the live frame limiter without racing on getenv()/setenv().
+          jni = Path("runtime/android/jni.cpp")
+          c = jni.read_text(encoding="utf-8")
+          if '#include "../frame_rate.h"' not in c:
+              c = c.replace('#include "../run.h"', '#include "../run.h"\n#include "../frame_rate.h"')
+          setenv_anchor = '''    if (text.empty()) unsetenv(name.c_str());
+              else setenv(name.c_str(), text.c_str(), 1);
+          '''
+          setenv_live = '''    if (text.empty()) unsetenv(name.c_str());
+              else setenv(name.c_str(), text.c_str(), 1);
+              if (name == "PES17_FPS_LIMIT")
+              {
+                  const unsigned long parsed = text.empty() ? 60ul : std::strtoul(text.c_str(), nullptr, 10);
+                  frame_rate::SetLimit(static_cast<uint32_t>(parsed));
+              }
+          '''
+          if setenv_anchor in c:
+              c = c.replace(setenv_anchor, setenv_live, 1)
+          elif 'frame_rate::SetLimit(static_cast<uint32_t>(parsed))' not in c:
+              raise SystemExit("JNI live FPS limit insertion anchor mismatch")
+          jni.write_text(c, encoding="utf-8")
+
+          print("FPS slider moved to scrollable left HUD panel; native FPS limiter now updates atomically at runtime.")
+          PY
+
       - name: Install dedicated KOX LIVE SHADER pause panel
         working-directory: upstream
         shell: bash
