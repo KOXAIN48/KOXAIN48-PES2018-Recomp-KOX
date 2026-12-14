@@ -46,10 +46,38 @@ activity_declaration = """        <activity
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density" />
 """
 if ".KoxPatchLibraryActivity" not in manifest_text:
-    marker = '        <activity\\n            android:name=".PatchImportActivity"'
+    marker = '        <activity\n            android:name=".PatchImportActivity"'
     if marker not in manifest_text:
         raise SystemExit("Manifest insertion anchor for KOX Patch Library activity not found.")
     manifest_text = manifest_text.replace(marker, activity_declaration + marker, 1)
     manifest.write_text(manifest_text, encoding="utf-8")
+
+# Add a visible entry point to the existing PATCHES page.
+patches_activity = upstream / "android/app/src/main/java/com/pes2017/recomp/PatchesActivity.kt"
+pa = patches_activity.read_text(encoding="utf-8")
+if "R.id.kox_patch_library" not in pa:
+    click_anchor = '        setContentView(R.layout.activity_patches)\\n'
+    if pa.count(click_anchor) != 1:
+        raise SystemExit("PatchesActivity insertion anchor not found.")
+    pa = pa.replace(click_anchor, click_anchor + '        findViewById<Button>(R.id.kox_patch_library).setOnClickListener { startActivity(Intent(this, KoxPatchLibraryActivity::class.java)) }\\n', 1)
+    patches_activity.write_text(pa, encoding="utf-8")
+
+patches_layout = upstream / "android/app/src/main/res/layout/activity_patches.xml"
+pl = patches_layout.read_text(encoding="utf-8")
+if 'android:id="@+id/kox_patch_library"' not in pl:
+    layout_anchor = '        <include layout="@layout/view_back_bar" />'
+    button = layout_anchor + """
+        <Button
+            android:id="@+id/kox_patch_library"
+            style="@style/ActionButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:text="KOX PATCH LIBRARY" />"""
+    if pl.count(layout_anchor) != 1:
+        raise SystemExit("PATCHES layout insertion anchor not found.")
+    pl = pl.replace(layout_anchor, button, 1)
+    patches_layout.write_text(pl, encoding="utf-8")
 
 print(f"Installed KOX Patch Library core: {target}")
