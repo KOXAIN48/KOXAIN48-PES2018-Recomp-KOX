@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - experiment-skip-replay-fps375
+      - kox-jp-patch-library
 
 permissions:
   contents: read
@@ -24,6 +25,10 @@ jobs:
           ref: 0.3.2
           path: upstream
           persist-credentials: false
+
+      - name: Inject KOX multi-patch library core
+        run: |
+          python3 ui/apply_kox_patch_library.py upstream
 
       - name: Port VM GAMEDROID FPS pacing controls into KOX native renderer
         working-directory: upstream
