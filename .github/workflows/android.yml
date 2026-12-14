@@ -129,7 +129,8 @@ jobs:
                   raise SystemExit("VSync strings insertion anchor missing")
               st = st[:i] + '    <string name="vsync_enabled">Vulkan VSync</string>\n    <string name="vsync_enabled_hint">On: synchronize frames with the display. Off: use mailbox or immediate presentation when the GPU driver supports it; tearing or uneven pacing may occur.</string>\n' + st[i:]
           st = st.replace("store.getInt(KEY_FPS_LIMIT, 60).coerceIn(30, 60)", "store.getInt(KEY_FPS_LIMIT, 60).coerceIn(30, 120)")
-          st = st.replace("30 to 60\n     * in steps of 5", "30 to 120\n     * in steps of 1")\n          st = st.replace("Drag to set the frame rate limit.", "Tap the FPS value to choose any limit from 30 to 120 FPS in 1-FPS steps.")
+          st = st.replace("30 to 60\\n     * in steps of 5", "30 to 120\\n     * in steps of 1")
+          st = st.replace("Drag to set the frame rate limit.", "Use the FPS slider to set any limit from 30 to 120 FPS in 1-FPS steps.")
           st = st.replace("limits it to this many frames a second. Lower is cooler and longer-lasting. On a 60 Hz screen 30 gives the most even motion; 35 to 55 can judder.", "limits it to this many frames a second. 90/120 require a display mode at that refresh rate and enough GPU/CPU headroom; higher caps do not guarantee higher real FPS.")
           strings.write_text(st, encoding="utf-8")
 
