@@ -2394,9 +2394,11 @@ jobs:
           game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
           gs = game.read_text(encoding="utf-8")
           required = (
-              "// kox_fps_hud_drag: restore and persist free HUD position.",
-              'putFloat("tx", view.translationX)',
-              'putFloat("ty", view.translationY)',
+              "// Winlator Modern interaction: drag anywhere; resize from lower-right.",
+              'putFloat("x", view.x)',
+              'putFloat("y", view.y)',
+              'putInt("width_pct",',
+              'putBoolean("horizontal", !horizontal)',
               "statsText.setOnTouchListener"
           )
           missing = [token for token in required if token not in gs]
