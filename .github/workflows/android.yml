@@ -2276,13 +2276,19 @@ jobs:
           setenv_anchor = '''    if (text.empty()) unsetenv(name.c_str());
               else setenv(name.c_str(), text.c_str(), 1);
           '''
-          setenv_live = '''    if (text.empty()) unsetenv(name.c_str());
-              else setenv(name.c_str(), text.c_str(), 1);
-              if (name == "PES17_FPS_LIMIT")
+          setenv_live = '''    if (name == "PES17_FPS_LIMIT")
               {
                   const unsigned long parsed = text.empty() ? 60ul : std::strtoul(text.c_str(), nullptr, 10);
                   frame_rate::SetLimit(static_cast<uint32_t>(parsed));
+                  // Avoid mutating process environment while renderer threads are running.
+                  if (!g_started.load(std::memory_order_acquire))
+                  {
+                      if (text.empty()) unsetenv(name.c_str());
+                      else setenv(name.c_str(), text.c_str(), 1);
+                  }
               }
+              else if (text.empty()) unsetenv(name.c_str());
+              else setenv(name.c_str(), text.c_str(), 1);
           '''
           if setenv_anchor in c:
               c = c.replace(setenv_anchor, setenv_live, 1)
