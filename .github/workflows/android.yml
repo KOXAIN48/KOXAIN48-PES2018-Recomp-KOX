@@ -2685,6 +2685,35 @@ jobs:
         run: |
           python3 ui/validate_native_ui.py upstream/android/app/src/main
 
+      - name: Remove the in-game top-right hamburger button
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+          source = game.read_text(encoding="utf-8")
+          pattern = re.compile(
+              r'        root\.addView\(\n'
+              r'            menuButton,\n'
+              r'            FrameLayout\.LayoutParams\(pad\(38\), pad\(34\), Gravity\.TOP or Gravity\.END\)\n'
+              r'                \.apply \{ topMargin = pad\(6\); marginEnd = pad\(6\) \}\n'
+              r'        \)\n'
+          )
+          source, count = pattern.subn("", source, count=1)
+          if count == 0 and "root.addView(\n            menuButton," in source:
+              raise SystemExit("Hamburger button layout differs; refusing an unsafe edit")
+          if "root.addView(\n            menuButton," in source:
+              raise SystemExit("Top-right hamburger button still attached to game root")
+          # Keep the pause menu itself available through Android Back/controller navigation.
+          if "else showMenu()" not in source:
+              raise SystemExit("Pause-menu Back navigation guard failed")
+          game.write_text(source, encoding="utf-8")
+          print("Removed top-right hamburger button; pause menu remains accessible via Back.")
+          PY
+
       - name: Restore matching native ARM64 library
         id: native-cache
         uses: actions/cache/restore@v4
