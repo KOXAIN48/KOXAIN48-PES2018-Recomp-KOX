@@ -2141,9 +2141,9 @@ jobs:
           # Remove the separate FPS slider from Graphics & Performance.
           quick = Path("android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt")
           q = quick.read_text(encoding="utf-8")
-          q = q.replace('''        val fpsText = label("")
-                  val fps = SeekBar(activity).apply { max = 18 }
-          ''', '')
+          q = re.sub(r'(?m)^        val fpsText = label\(\)\s*\n', '', q)
+          q = re.sub(r'(?m)^        val fpsText = label\(""\)\s*\n', '', q)
+          q = re.sub(r'(?m)^        val fps = SeekBar\(activity\)\.apply \{ max = 18 \}\s*\n', '', q)
           q = q.replace('''            fpsText.text = activity.getString(R.string.qg_fps, v.fps)
           ''', '')
           q = q.replace('''            fps.progress = ((v.fps - 30) / 5).coerceIn(0, 18)
