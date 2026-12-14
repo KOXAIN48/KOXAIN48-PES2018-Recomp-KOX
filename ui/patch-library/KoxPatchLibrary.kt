@@ -183,7 +183,7 @@ class KoxPatchLibrary(private val root: File) {
             val u0 = b.int
             val u1 = b.int
             if (magic == 0L && priority == 0 && u0 == 0 && u1 == 0) break
-            require(magic == MAGIC && u0 == 100 && u1 == 101) { "Invalid DpFileList record at index ${out.size}." }
+            require(magic == MAGIC.toLong() && u0 == 100 && u1 == 101) { "Invalid DpFileList record at index ${out.size}." }
             val nameBytes = ByteArray(32); b.get(nameBytes)
             val name = nameBytes.toString(Charsets.ISO_8859_1).substringBefore('\u0000')
             require(name.isNotBlank() && name.endsWith(".cpk", true) && !name.contains('/') && !name.contains('\\')) {
