@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 
-game = Path("upstream/android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
 s = game.read_text(encoding="utf-8")
 
 # Port Winlator Modern's actual interaction model: direct drag, saved X/Y,
