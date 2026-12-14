@@ -1529,7 +1529,7 @@ jobs:
               "refresh rate selector": "Lock Display Refresh Rate" in settings.read_text(),
               "runtime refresh rate": "prefs.displayRefreshRate" in game.read_text(),
               "capture diagnostics migrated": "prefs.prefer60Hz" not in (root / "android/app/src/main/java/com/pes2017/recomp/CaptureSession.kt").read_text(),
-              "Frame Limit slider to 120": "R.id.fps_limit_label, 18," in settings.read_text(),
+              "Frame Limit slider to 120 (1 FPS steps)": "bar(R.id.fps_limit, R.id.fps_limit_label, 90," in settings.read_text() and "{ getString(R.string.fps_limit, 30 + it) }" in settings.read_text(),
               "Frame Limit preference range": ".coerceIn(30, 120)" in prefs.read_text(),
               "Frame Limit native dispatch": ('else -> prefs.fpsLimit.toString()' in game.read_text()) or ('if (prefs.frameGeneration) "30" else prefs.fpsLimit.toString()' in game.read_text()),
               "Quick Graphics text contrast": "setTextColor(Color.rgb(10, 27, 69))" in (root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt").read_text(),
