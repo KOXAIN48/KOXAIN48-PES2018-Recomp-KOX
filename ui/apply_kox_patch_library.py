@@ -30,4 +30,26 @@ required = (
 missing = [token for token in required if token not in text]
 if missing:
     raise SystemExit("KOX Patch Library core is incomplete: " + ", ".join(missing))
+activity_source = repo_root / "ui" / "patch-library" / "KoxPatchLibraryActivity.kt"
+activity_target = upstream / "android/app/src/main/java/com/pes2017/recomp/KoxPatchLibraryActivity.kt"
+if not activity_source.is_file():
+    raise SystemExit(f"KOX patch library activity missing: {activity_source}")
+activity_target.write_text(activity_source.read_text(encoding="utf-8"), encoding="utf-8")
+
+manifest = upstream / "android/app/src/main/AndroidManifest.xml"
+manifest_text = manifest.read_text(encoding="utf-8")
+activity_declaration = """        <activity
+            android:name=".KoxPatchLibraryActivity"
+            android:exported="false"
+            android:parentActivityName=".PatchesActivity"
+            android:screenOrientation="fullUser"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density" />
+"""
+if ".KoxPatchLibraryActivity" not in manifest_text:
+    marker = '        <activity\\n            android:name=".PatchImportActivity"'
+    if marker not in manifest_text:
+        raise SystemExit("Manifest insertion anchor for KOX Patch Library activity not found.")
+    manifest_text = manifest_text.replace(marker, activity_declaration + marker, 1)
+    manifest.write_text(manifest_text, encoding="utf-8")
+
 print(f"Installed KOX Patch Library core: {target}")
