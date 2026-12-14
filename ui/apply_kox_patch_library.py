@@ -80,4 +80,39 @@ if 'android:id="@+id/kox_patch_library"' not in pl:
     pl = pl.replace(layout_anchor, button, 1)
     patches_layout.write_text(pl, encoding="utf-8")
 
+
+# Add a direct Library shortcut to the install summary, without removing the
+# existing archive/folder/multipart installer or its install controls.
+import_layout = upstream / "android/app/src/main/res/layout/activity_patch_import.xml"
+il = import_layout.read_text(encoding="utf-8")
+if 'android:id="@+id/kox_open_patch_library"' not in il:
+    summary_anchor = '                    android:id="@+id/step_summary"'
+    pos = il.find(summary_anchor)
+    if pos < 0:
+        raise SystemExit("Patch import summary anchor not found.")
+    close = il.find('                    </TextView>', pos)
+    if close < 0:
+        raise SystemExit("Patch import summary heading not found.")
+    close += len('                    </TextView>')
+    shortcut = """
+                    <Button
+                        android:id="@+id/kox_open_patch_library"
+                        style="@style/ActionButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:layout_marginBottom="6dp"
+                        android:text="KOX PATCH LIBRARY  •  MANAGE MULTIPLE PATCHES" />"""
+    il = il[:close] + shortcut + il[close:]
+    import_layout.write_text(il, encoding="utf-8")
+
+import_activity = upstream / "android/app/src/main/java/com/pes2017/recomp/PatchImportActivity.kt"
+ia = import_activity.read_text(encoding="utf-8")
+listener = '        findViewById<View>(R.id.back_button).setOnClickListener { onBackPressedDispatcher.onBackPressed() }'
+if "R.id.kox_open_patch_library" not in ia:
+    if ia.count(listener) != 1:
+        raise SystemExit("PatchImportActivity shortcut insertion anchor not found.")
+    ia = ia.replace(listener, listener + '\n        findViewById<Button>(R.id.kox_open_patch_library).setOnClickListener { startActivity(Intent(this, KoxPatchLibraryActivity::class.java)) }', 1)
+    import_activity.write_text(ia, encoding="utf-8")
+
 print(f"Installed KOX Patch Library core: {target}")
