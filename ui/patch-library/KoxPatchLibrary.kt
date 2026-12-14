@@ -235,6 +235,6 @@ class KoxPatchLibrary(private val root: File) {
 
     companion object {
         private const val RECORD_SIZE = 48
-        private const val MAGIC = 0x262
+        private const val MAGIC = 0x262L
     }
 }
