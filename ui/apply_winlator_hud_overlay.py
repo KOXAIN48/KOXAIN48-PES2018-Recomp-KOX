@@ -147,7 +147,7 @@ color_method = r'''    // Winlator Modern metric palette: individual Paint-equiv
 
 '''
 method_pattern = re.compile(
-    r"(?ms)^[ \\t]*private fun koxColorizeHud\\(source: CharSequence\\): CharSequence \\{.*?^[ \\t]*\\}\\n(?=[ \\t]*override fun onStatus)"
+    r"(?ms)^[ \t]*private fun koxColorizeHud\(source: CharSequence\): CharSequence \{.*?^[ \t]*\}\n(?=[ \t]*override fun onStatus)"
 )
 if "private fun koxColorizeHud(" not in s:
     raise SystemExit("KOX HUD color function anchor missing")
