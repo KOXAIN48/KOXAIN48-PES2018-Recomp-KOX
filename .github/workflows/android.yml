@@ -2394,10 +2394,10 @@ jobs:
           game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
           gs = game.read_text(encoding="utf-8")
           required = (
-              "// Winlator Modern interaction: drag anywhere; resize from lower-right.",
-              'putFloat("x", view.x)',
-              'putFloat("y", view.y)',
-              'putInt("width_pct",',
+              "Move the HUD container in the full-screen root; statsText's parent",
+              'putFloat("x", hudContainer.x)',
+              'putFloat("y", hudContainer.y)',
+              'putInt("width_px", view.width)',
               'putBoolean("horizontal", !horizontal)',
               "statsText.setOnTouchListener"
           )
