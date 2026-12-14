@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Keep the upstream PES2018 Recomp patch installer used by build 375.
-
-The KOX JP-style patch-library redirect was an experimental replacement. Do not
-copy its Activity, alter PatchesActivity, or register its manifest entry here.
-The upstream PatchesActivity/PatchImportActivity flow remains authoritative.
-"""
+"""Restore build 375's upstream patch flow and expose HUD background opacity."""
 from pathlib import Path
 
 upstream = Path("upstream/android/app/src/main/java/com/pes2017/recomp")
@@ -16,3 +11,20 @@ source = patches.read_text(encoding="utf-8")
 if "PatchImportActivity::class.java" not in source:
     raise SystemExit("Original PatchesActivity import flow not found; refusing to build")
 print("Build 375 patch system restored: original upstream PatchesActivity/PatchImportActivity retained.")
+
+# The HUD overlay already renders and persists bg_alpha. Expose that existing
+# setting as a manual slider in the in-game FPS HUD appearance panel.
+hud_script = Path("ui/apply_winlator_hud_overlay.py")
+if not hud_script.is_file():
+    raise SystemExit("Winlator HUD overlay script is missing")
+hud = hud_script.read_text(encoding="utf-8")
+anchor = '                          addSlider("HUD scale (Winlator 0x–2x)", "hud_scale", 0, 100, 50)\n'
+slider = '                          addSlider("Background opacity (%)", "bg_alpha", 0, 100, 100)\n'
+if slider not in hud:
+    if hud.count(anchor) != 1:
+        raise SystemExit("HUD opacity slider insertion anchor is not unique")
+    hud = hud.replace(anchor, anchor + slider, 1)
+    hud_script.write_text(hud, encoding="utf-8")
+if 'addSlider("Background opacity (%)", "bg_alpha", 0, 100, 100)' not in hud:
+    raise SystemExit("Manual FPS HUD background opacity slider verification failed")
+print("FPS HUD background opacity slider added: 0–100%; text opacity is unchanged.")
