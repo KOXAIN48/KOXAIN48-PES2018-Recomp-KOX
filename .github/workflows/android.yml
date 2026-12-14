@@ -1362,6 +1362,8 @@ jobs:
           qs = quick.read_text()
           if "import android.graphics.Color" not in qs:
               qs = qs.replace("import android.app.Activity", "import android.app.Activity\nimport android.graphics.Color")
+          if "import android.graphics.drawable.ColorDrawable" not in qs:
+              qs = qs.replace("import android.graphics.Color", "import android.graphics.Color\nimport android.graphics.drawable.ColorDrawable")
           pairs = [
               ('fun label(text: String) = TextView(activity).apply { this.text = text; textSize = 13f; setPadding(0, px(10), 0, 0) }',
                'fun label(text: String) = TextView(activity).apply { this.text = text; textSize = 13f; setTextColor(Color.rgb(10, 27, 69)); setPadding(0, px(10), 0, 0) }'),
@@ -1383,9 +1385,12 @@ jobs:
           new_end = '''            .setOnDismissListener { onClose() }
             .create()
                   dialog.setOnShowListener {
-            dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(Color.rgb(10, 27, 69))
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.rgb(10, 27, 69))
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(10, 27, 69))
+            // Replace the stock light AlertDialog frame (title/footer) with the same
+            // dark navy surface as the graphics controls.
+            dialog.window?.setBackgroundDrawable(ColorDrawable(Color.rgb(15, 31, 55)))
+            dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(Color.rgb(245, 240, 220))
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.rgb(245, 195, 75))
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(245, 195, 75))
                   }
                   dialog.show()'''
           if qs.count(old_end) != 1: raise SystemExit("Quick Graphics dialog button contrast anchor mismatch")
