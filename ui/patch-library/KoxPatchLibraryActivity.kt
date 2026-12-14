@@ -98,7 +98,7 @@ class KoxPatchLibraryActivity : AppCompatActivity() {
         val gameDirectory = prefs.gameDirectory
         val game = File(gameDirectory)
         val gameRoot = game.parentFile
-        if (gameDirectory.isBlank() || !game.isDirectory || gameRoot == null || !File(game, GameFolder.XEX).isFile) {
+        if (gameDirectory.isBlank() || !game.isDirectory || gameRoot == null || !File(game, "default.xex").isFile) {
             toast("Pilih folder game yang valid terlebih dahulu."); return
         }
         runBusy("Menyiapkan patch…") {
