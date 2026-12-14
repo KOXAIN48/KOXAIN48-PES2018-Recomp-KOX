@@ -25,6 +25,9 @@ class KoxPatchLibraryActivity : AppCompatActivity() {
     private lateinit var list: LinearLayout
     private lateinit var status: TextView
     private var busy = false
+    private val panelColor = 0xff142545.toInt()
+    private val goldColor = 0xffffd34e.toInt()
+    private val mutedColor = 0xffaab7ce.toInt()
 
     private val folderPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
@@ -42,10 +45,7 @@ class KoxPatchLibraryActivity : AppCompatActivity() {
         window.statusBarColor = 0xff09152b.toInt()
         window.navigationBarColor = 0xff09152b.toInt()
         val navy = 0xff0b1932.toInt()
-        val panel = 0xff142545.toInt()
-        val gold = 0xffffd34e.toInt()
-        val muted = 0xffaab7ce.toInt()
-        val root = LinearLayout(this).apply {
+                val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(18))
             setBackgroundColor(navy)
@@ -53,21 +53,21 @@ class KoxPatchLibraryActivity : AppCompatActivity() {
         val header = TextView(this).apply {
             text = "KOX PATCH LIBRARY"
             textSize = 22f
-            setTextColor(gold)
+            setTextColor(goldColor)
             setTypeface(null, 1)
             letterSpacing = 0.08f
         }
         val subtitle = TextView(this).apply {
             text = "PATCH MANAGER  •  PES2018 RECOMP"
             textSize = 11f
-            setTextColor(muted)
+            setTextColor(mutedColor)
             setPadding(0, dp(2), 0, dp(10))
         }
         status = TextView(this).apply {
             textSize = 13f
             setTextColor(0xffe7edf7.toInt())
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            setBackgroundColor(panel)
+            setBackgroundColor(panelColor)
         }
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(actionButton("IMPORT FOLDER") { folderPicker.launch(Intent(this, FileBrowserActivity::class.java)) }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -92,7 +92,7 @@ class KoxPatchLibraryActivity : AppCompatActivity() {
         }
         if (snapshot.patches.isEmpty()) addLabel("Belum ada patch. Pilih IMPORT FOLDER dan arahkan ke folder hasil ekstrak yang berisi CPK serta DpFileList.bin.")
         snapshot.patches.forEachIndexed { index, patch ->
-            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(panel) }
+            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(panelColor) }
             val title = TextView(this).apply { text = patch.name; textSize = 17f; setTextColor(gold); setTypeface(null, 1) }
             val meta = TextView(this).apply { text = "${patch.cpks.size} CPK • DpFileList: ${if (patch.hasDpFileList) "ADA" else "TIDAK ADA"}"; textSize = 12f; setTextColor(muted); setPadding(0, dp(4), 0, dp(8)) }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
