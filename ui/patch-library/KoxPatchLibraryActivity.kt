@@ -39,15 +39,42 @@ class KoxPatchLibraryActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(14), dp(18), dp(18)) }
-        val header = TextView(this).apply { text = "KOX PATCH LIBRARY"; textSize = 22f; setTypeface(null, 1) }
-        status = TextView(this).apply { textSize = 13f; setPadding(0, dp(8), 0, dp(12)) }
+        window.statusBarColor = 0xff09152b.toInt()
+        window.navigationBarColor = 0xff09152b.toInt()
+        val navy = 0xff0b1932.toInt()
+        val panel = 0xff142545.toInt()
+        val gold = 0xffffd34e.toInt()
+        val muted = 0xffaab7ce.toInt()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(18))
+            setBackgroundColor(navy)
+        }
+        val header = TextView(this).apply {
+            text = "KOX PATCH LIBRARY"
+            textSize = 22f
+            setTextColor(gold)
+            setTypeface(null, 1)
+            letterSpacing = 0.08f
+        }
+        val subtitle = TextView(this).apply {
+            text = "PATCH MANAGER  •  PES2018 RECOMP"
+            textSize = 11f
+            setTextColor(muted)
+            setPadding(0, dp(2), 0, dp(10))
+        }
+        status = TextView(this).apply {
+            textSize = 13f
+            setTextColor(0xffe7edf7.toInt())
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(panel)
+        }
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(actionButton("IMPORT FOLDER") { folderPicker.launch(Intent(this, FileBrowserActivity::class.java)) }, LinearLayout.LayoutParams(0, -2, 1f))
         actions.addView(actionButton("APPLY") { confirmApply() }, LinearLayout.LayoutParams(0, -2, 1f))
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { addView(list) }
-        root.addView(header); root.addView(status); root.addView(actions)
+        root.addView(header); root.addView(subtitle); root.addView(status); root.addView(actions)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(actionButton("KEMBALI") { finish() })
         setContentView(root)
@@ -65,9 +92,9 @@ class KoxPatchLibraryActivity : AppCompatActivity() {
         }
         if (snapshot.patches.isEmpty()) addLabel("Belum ada patch. Pilih IMPORT FOLDER dan arahkan ke folder hasil ekstrak yang berisi CPK serta DpFileList.bin.")
         snapshot.patches.forEachIndexed { index, patch ->
-            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(0xffeef2f7.toInt()) }
-            val title = TextView(this).apply { text = patch.name; textSize = 17f; setTypeface(null, 1) }
-            val meta = TextView(this).apply { text = "${patch.cpks.size} CPK • DpFileList: ${if (patch.hasDpFileList) "ada" else "TIDAK ADA"}"; textSize = 12f }
+            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(panel) }
+            val title = TextView(this).apply { text = patch.name; textSize = 17f; setTextColor(gold); setTypeface(null, 1) }
+            val meta = TextView(this).apply { text = "${patch.cpks.size} CPK • DpFileList: ${if (patch.hasDpFileList) "ADA" else "TIDAK ADA"}"; textSize = 12f; setTextColor(muted); setPadding(0, dp(4), 0, dp(8)) }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(actionButton(if (patch.enabled) "ON" else "OFF") { library.setEnabled(patch.id, !patch.enabled); render() }, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(actionButton("↑") { library.move(patch.id, -1); render() }, LinearLayout.LayoutParams(0, -2, 0.5f))
@@ -152,9 +179,9 @@ class KoxPatchLibraryActivity : AppCompatActivity() {
     }
 
     private fun actionButton(label: String, action: () -> Unit) = Button(this).apply {
-        text = label; isAllCaps = false; setOnClickListener { if (!busy) action() }
+        text = label; isAllCaps = false; setTextColor(0xff09152b.toInt()); setBackgroundColor(0xffffd34e.toInt()); setOnClickListener { if (!busy) action() }
     }
-    private fun addLabel(value: String) { list.addView(TextView(this).apply { text = value; textSize = 13f; setPadding(dp(6), dp(8), dp(6), dp(8)) }) }
+    private fun addLabel(value: String) { list.addView(TextView(this).apply { text = value; textSize = 13f; setTextColor(0xffff8585.toInt()); setPadding(dp(8), dp(8), dp(8), dp(8)) }) }
     private fun toast(value: String) = Toast.makeText(this, value, Toast.LENGTH_LONG).show()
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 }
