@@ -168,79 +168,27 @@ if "private fun koxColorizeHudWinlator(" not in s:
 
 # Replace the old text/background-only styling with Winlator's scale/opacity model
 # plus independently adjustable KOX width/height and rounded background bounds.
-appearance_pattern = re.compile(
-    r'(?ms)^ {16}val hudAppearance = getSharedPreferences\("kox_fps_hud", MODE_PRIVATE\)\n'
-    r'.*?^ {16}statsText\.setBackgroundColor\(Color\.argb\(.*?\)\)\n'
+appearance_anchor = 'val hudAppearance = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)'
+appearance_start_pos = s.find(appearance_anchor)
+if appearance_start_pos < 0:
+    raise SystemExit("HUD appearance start anchor not found")
+appearance_start = s.rfind("\n", 0, appearance_start_pos) + 1
+appearance_end_anchor = "statsText.setBackgroundColor(Color.argb((hudAlpha * 2.55f).roundToInt(), 0, 0, 0))"
+appearance_end_pos = s.find(appearance_end_anchor, appearance_start_pos)
+if appearance_end_pos < 0:
+    raise SystemExit("HUD appearance end anchor not found")
+appearance_end = s.find("\n", appearance_end_pos)
+if appearance_end < 0:
+    appearance_end = len(s)
+else:
+    appearance_end += 1
+appearance_indent = s[appearance_start:appearance_start_pos]
+appearance_lines = appearance_code.splitlines()
+appearance_replacement = "\n".join(
+    appearance_indent + (line[16:] if line.startswith(" " * 16) else line)
+    for line in appearance_lines
 )
-appearance_code = r'''                val hudAppearance = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
-                val horizontalHud = hudAppearance.getBoolean("horizontal", true)
-                statsText.isSingleLine = horizontalHud
-                statsText.maxLines = if (horizontalHud) 1 else 16
-                statsText.textSize = hudAppearance.getInt("text_size", 12).toFloat()
-                val fontFamilies = arrayOf(
-                    android.graphics.Typeface.MONOSPACE,
-                    android.graphics.Typeface.SANS_SERIF,
-                    android.graphics.Typeface.SERIF,
-                )
-                val fontFamily = fontFamilies[hudAppearance.getInt("font_family", 0).coerceIn(0, fontFamilies.lastIndex)]
-                val fontStyle = if (hudAppearance.getBoolean("bold", true)) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
-                statsText.typeface = android.graphics.Typeface.create(fontFamily, fontStyle)
-                val hudPalette = intArrayOf(
-                    0xFF00FF66.toInt(),0xFF00D9FF.toInt(),0xFFB56BFF.toInt(),0xFFFFD54F.toInt(),
-                    0xFFFF7043.toInt(),Color.WHITE,0xFFFF5252.toInt(),0xFF69F0AE.toInt(),
-                    0xFF40C4FF.toInt(),0xFFE040FB.toInt(),0xFFFFAB40.toInt(),0xFFB2FF59.toInt(),
-                    0xFF18FFFF.toInt(),0xFFFF80AB.toInt(),0xFFEA80FC.toInt(),0xFFFFF176.toInt(),
-                    0xFF90CAF9.toInt(),0xFFB0BEC5.toInt()
-                )
-                statsText.setTextColor(hudPalette[hudAppearance.getInt("text_color_index", 5).coerceIn(0, hudPalette.lastIndex)])
-                // Winlator's scale slider is centered at 1x and ranges from 0x to 2x.
-                val hudScale = (hudAppearance.getInt("hud_scale", 50).coerceIn(0, 100) / 50f).coerceIn(0f, 2f)
-                statsText.scaleX = hudScale
-                statsText.scaleY = hudScale
-                val parentWidth = hudContainer.width
-                val widthPercent = hudAppearance.getInt("width_pct", 0).coerceIn(0, 100)
-                val savedWidth = hudAppearance.getInt("width_px", 0)
-                val heightDp = hudAppearance.getInt("height_dp", 0).coerceIn(0, 180)
-                val savedHeight = hudAppearance.getInt("height_px", 0)
-                val hudParams = statsText.layoutParams
-                hudParams.width = when {
-                    widthPercent > 0 && parentWidth > 0 -> (parentWidth * widthPercent / 100).coerceAtLeast(pad(80))
-                    savedWidth > 0 -> savedWidth.coerceAtMost(parentWidth.coerceAtLeast(savedWidth))
-                    else -> ViewGroup.LayoutParams.WRAP_CONTENT
-                }
-                hudParams.height = when {
-                    heightDp > 0 -> pad(heightDp)
-                    savedHeight > 0 -> savedHeight
-                    else -> ViewGroup.LayoutParams.WRAP_CONTENT
-                }
-                statsText.layoutParams = hudParams
-                val padding = hudAppearance.getInt("padding", 6).coerceIn(0, 24)
-                statsText.setPadding(pad(padding), pad(padding), pad(padding), pad(padding))
-                statsText.gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
-                val bgSwatches = intArrayOf(
-                    0xFF000000.toInt(), 0xFF76FF03.toInt(), 0xFF00E5FF.toInt(),
-                    0xFFE040FB.toInt(), 0xFFFFEA00.toInt(), 0xFFFF8000.toInt(),
-                    0xFFEF5350.toInt(), 0xFF40C440.toInt(), 0xFFA9D6FF.toInt(),
-                    0xFFB0FFB0.toInt(), 0xFF00E676.toInt(), Color.WHITE,
-                    0xFF40C4FF.toInt(), 0xFFFFAB40.toInt(), 0xFFFF80AB.toInt(),
-                    0xFFB2FF59.toInt(), 0xFF18FFFF.toInt(), 0xFFB0BEC5.toInt()
-                )
-                val bgColor = bgSwatches[hudAppearance.getInt("bg_color_index", 0).coerceIn(0, bgSwatches.lastIndex)]
-                val bgAlpha = hudAppearance.getInt("bg_alpha", 100).coerceIn(0, 100)
-                val corner = pad(hudAppearance.getInt("corner", 5).coerceIn(0, 24)).toFloat()
-                val borderWidth = pad(hudAppearance.getInt("border_width", 0).coerceIn(0, 5))
-                val borderColors = intArrayOf(0xFFFFD45A.toInt(), 0xFFFFFFFF.toInt(), 0xFF00D9FF.toInt(), 0xFF69F0AE.toInt(), 0xFFFF5252.toInt())
-                val borderColor = borderColors[hudAppearance.getInt("border_color_index", 0).coerceIn(0, borderColors.lastIndex)]
-                statsText.background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(Color.argb((180 * bgAlpha / 100f).toInt(), Color.red(bgColor), Color.green(bgColor), Color.blue(bgColor)))
-                    cornerRadius = corner
-                    if (borderWidth > 0) setStroke(borderWidth, borderColor)
-                }
-'''
-m = list(appearance_pattern.finditer(s))
-if len(m) != 1:
-    raise SystemExit(f"HUD appearance block guard failed: expected 1, found {len(m)}")
-s = appearance_pattern.sub(lambda _: appearance_code, s, count=1)
+s = s[:appearance_start] + appearance_replacement + "\n" + s[appearance_end:]
 
 # Add the Winlator scale/opacity/background and position/size controls to Appearance.
 appearance_insert_anchor = '''                          content.addView(horizontal)
