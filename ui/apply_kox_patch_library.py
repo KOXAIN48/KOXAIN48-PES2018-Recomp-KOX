@@ -56,10 +56,10 @@ if ".KoxPatchLibraryActivity" not in manifest_text:
 patches_activity = upstream / "android/app/src/main/java/com/pes2017/recomp/PatchesActivity.kt"
 pa = patches_activity.read_text(encoding="utf-8")
 if "R.id.kox_patch_library" not in pa:
-    click_anchor = '        setContentView(R.layout.activity_patches)\\n'
+    click_anchor = '        setContentView(R.layout.activity_patches)\n'
     if pa.count(click_anchor) != 1:
         raise SystemExit("PatchesActivity insertion anchor not found.")
-    pa = pa.replace(click_anchor, click_anchor + '        findViewById<Button>(R.id.kox_patch_library).setOnClickListener { startActivity(Intent(this, KoxPatchLibraryActivity::class.java)) }\\n', 1)
+    pa = pa.replace(click_anchor, click_anchor + '        findViewById<Button>(R.id.kox_patch_library).setOnClickListener { startActivity(Intent(this, KoxPatchLibraryActivity::class.java)) }\n', 1)
     patches_activity.write_text(pa, encoding="utf-8")
 
 patches_layout = upstream / "android/app/src/main/res/layout/activity_patches.xml"
