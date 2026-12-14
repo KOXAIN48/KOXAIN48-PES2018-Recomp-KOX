@@ -25,6 +25,10 @@ jobs:
           path: upstream
           persist-credentials: false
 
+      - name: Replace upstream patch installer with KOX JP-style CPK library
+        run: |
+          python3 ui/apply_kox_jp_patch_library.py
+
       - name: Port VM GAMEDROID FPS pacing controls into KOX native renderer
         working-directory: upstream
         shell: bash
