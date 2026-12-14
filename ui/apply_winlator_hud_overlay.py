@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import re
+
+game = Path("upstream/android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+s = game.read_text(encoding="utf-8")
+
+# Port Winlator Modern's actual interaction model: direct drag, saved X/Y,
+# tap-to-switch horizontal/vertical, scale and background alpha.
+touch_pattern = re.compile(
+    r"(?ms)^ {18}// kox_fps_hud_drag:.*?^ {18}\}\n"
+)
+touch = r'''                  // Winlator Modern interaction: drag anywhere; resize from lower-right.
+                  // Coordinates are stored in the HUD parent coordinate space, not translations.
+                  val hudPositionStore = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
+                  statsText.isClickable = true
+                  statsText.isFocusable = true
+                  statsText.elevation = pad(12).toFloat()
+                  statsText.setPadding(pad(6), pad(6), pad(6), pad(6))
+                  statsText.post {
+                      val parent = statsText.parent as? View
+                      if (parent != null && parent.width > 0 && parent.height > 0) {
+                          val maxX = (parent.width - statsText.width).coerceAtLeast(0).toFloat()
+                          val maxY = (parent.height - statsText.height).coerceAtLeast(0).toFloat()
+                          statsText.x = hudPositionStore.getFloat("x", pad(12).toFloat()).coerceIn(0f, maxX)
+                          statsText.y = hudPositionStore.getFloat("y", pad(12).toFloat()).coerceIn(0f, maxY)
+                      }
+                  }
+                  var hudDownX = 0f
+                  var hudDownY = 0f
+                  var hudStartX = 0f
+                  var hudStartY = 0f
+                  var hudStartWidth = 0
+                  var hudStartHeight = 0
+                  var hudDragged = false
+                  var hudResizing = false
+                  statsText.setOnTouchListener { view, event ->
+                      val parent = view.parent as? View
+                      when (event.actionMasked) {
+                          android.view.MotionEvent.ACTION_DOWN -> {
+                              hudDownX = event.rawX
+                              hudDownY = event.rawY
+                              hudStartX = view.x
+                              hudStartY = view.y
+                              hudStartWidth = view.width
+                              hudStartHeight = view.height
+                              hudDragged = false
+                              hudResizing = event.x >= view.width - pad(22) && event.y >= view.height - pad(22)
+                              view.parent?.requestDisallowInterceptTouchEvent(true)
+                              true
+                          }
+                          android.view.MotionEvent.ACTION_MOVE -> {
+                              val dx = event.rawX - hudDownX
+                              val dy = event.rawY - hudDownY
+                              if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > pad(4)) hudDragged = true
+                              if (hudDragged && parent != null) {
+                                  if (hudResizing) {
+                                      val lp = view.layoutParams
+                                      val maxWidth = (parent.width - hudStartX.toInt()).coerceAtLeast(pad(80))
+                                      val maxHeight = (parent.height - hudStartY.toInt()).coerceAtLeast(pad(28))
+                                      lp.width = (hudStartWidth + dx.toInt()).coerceIn(pad(80), maxWidth)
+                                      lp.height = (hudStartHeight + dy.toInt()).coerceIn(pad(28), maxHeight)
+                                      view.layoutParams = lp
+                                      view.x = hudStartX
+                                      view.y = hudStartY
+                                  } else {
+                                      val maxX = (parent.width - view.width).coerceAtLeast(0).toFloat()
+                                      val maxY = (parent.height - view.height).coerceAtLeast(0).toFloat()
+                                      view.x = (hudStartX + dx).coerceIn(0f, maxX)
+                                      view.y = (hudStartY + dy).coerceIn(0f, maxY)
+                                  }
+                              }
+                              true
+                          }
+                          android.view.MotionEvent.ACTION_UP -> {
+                              if (parent != null) {
+                                  if (hudDragged) {
+                                      hudPositionStore.edit()
+                                          .putFloat("x", view.x)
+                                          .putFloat("y", view.y)
+                                          .putInt("width_px", view.width)
+                                          .putInt("height_px", view.height)
+                                          .apply()
+                                  } else {
+                                      // Winlator Modern switches horizontal / vertical with a tap.
+                                      val horizontal = hudPositionStore.getBoolean("horizontal", true)
+                                      hudPositionStore.edit().putBoolean("horizontal", !horizontal).apply()
+                                      view.isSingleLine = !horizontal
+                                      view.maxLines = if (!horizontal) 1 else 16
+                                      view.requestLayout()
+                                  }
+                              }
+                              view.parent?.requestDisallowInterceptTouchEvent(false)
+                              true
+                          }
+                          android.view.MotionEvent.ACTION_CANCEL -> {
+                              view.parent?.requestDisallowInterceptTouchEvent(false)
+                              true
+                          }
+                          else -> false
+                      }
+                  }
+'''
+m = list(touch_pattern.finditer(s))
+if len(m) != 1:
+    raise SystemExit(f"Winlator HUD touch block guard failed: expected 1 block, found {len(m)}")
+s = touch_pattern.sub(lambda _: touch, s, count=1)
+
+# Use Winlator's per-metric palette and behavior, with KOX's saved appearance controls.
+color_method = r'''    // Winlator Modern metric palette: individual Paint-equivalent colors for each label.
+              private fun koxColorizeHud(source: CharSequence): CharSequence {
+                  val styled = android.text.SpannableString(source)
+                  val appearance = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
+                  val swatches = intArrayOf(
+                      0xFF76FF03.toInt(), 0xFF00E5FF.toInt(), 0xFFE040FB.toInt(),
+                      0xFFFFEA00.toInt(), 0xFFB000FF.toInt(), 0xFFB0FFB0.toInt(),
+                      0xFFEF5350.toInt(), 0xFFFF8000.toInt(), 0xFF40C440.toInt(),
+                      0xFFA9D6FF.toInt(), 0xFF00E676.toInt(), 0xFFFFFFFF.toInt(),
+                      0xFF40C4FF.toInt(), 0xFFFFAB40.toInt(), 0xFFFF80AB.toInt(),
+                      0xFFB2FF59.toInt(), 0xFF90CAF9.toInt(), 0xFFB0BEC5.toInt(),
+                  )
+                  fun metricColor(key: String, fallback: Int) =
+                      swatches[appearance.getInt(key, fallback).coerceIn(0, swatches.lastIndex)]
+                  val palette = listOf(
+                      Regex("(?i)GPU Name") to metricColor("color_gpu_name", 9),
+                      Regex("(?i)GPU") to metricColor("color_gpu", 2),
+                      Regex("(?i)FPS") to metricColor("color_fps", 0),
+                      Regex("(?i)CPU") to metricColor("color_cpu", 1),
+                      Regex("(?i)RAM") to metricColor("color_ram", 5),
+                      Regex("(?i)Tex") to metricColor("color_texture", 4),
+                      Regex("(?i)Renderer|Vulkan") to metricColor("color_renderer", 3),
+                      Regex("(?i)Temp|BAT|°C") to metricColor("color_temperature", 6),
+                      Regex("(?i)PWR|Power") to metricColor("color_power", 7),
+                      Regex("(?i)Shaders?") to metricColor("color_shader", 10),
+                  )
+                  for ((pattern, color) in palette) {
+                      for (match in pattern.findAll(styled)) {
+                          styled.setSpan(
+                              android.text.style.ForegroundColorSpan(color),
+                              match.range.first, match.range.last + 1,
+                              android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                          )
+                      }
+                  }
+                  return styled
+              }
+
+'''
+method_pattern = re.compile(
+    r"(?ms)^ {12}private fun koxColorizeHud\(source: CharSequence\): CharSequence \{.*?^ {12}\}\n(?= {12}override fun onStatus)"
+)
+if "private fun koxColorizeHud(" not in s:
+    raise SystemExit("KOX HUD color function anchor missing")
+s, n = method_pattern.subn(color_method, s, count=1)
+if n != 1:
+    raise SystemExit(f"Winlator metric color patch failed: {n}")
+
+# Replace the old text/background-only styling with Winlator's scale/opacity model
+# plus independently adjustable KOX width/height and rounded background bounds.
+appearance_pattern = re.compile(
+    r'(?ms)^ {16}val hudAppearance = getSharedPreferences\("kox_fps_hud", MODE_PRIVATE\)\n'
+    r'.*?^ {16}statsText\.setBackgroundColor\(Color\.argb\(.*?\)\)\n'
+)
+appearance_code = r'''                val hudAppearance = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
+                val horizontalHud = hudAppearance.getBoolean("horizontal", true)
+                statsText.isSingleLine = horizontalHud
+                statsText.maxLines = if (horizontalHud) 1 else 16
+                statsText.textSize = hudAppearance.getInt("text_size", 12).toFloat()
+                val fontFamilies = arrayOf(
+                    android.graphics.Typeface.MONOSPACE,
+                    android.graphics.Typeface.SANS_SERIF,
+                    android.graphics.Typeface.SERIF,
+                )
+                val fontFamily = fontFamilies[hudAppearance.getInt("font_family", 0).coerceIn(0, fontFamilies.lastIndex)]
+                val fontStyle = if (hudAppearance.getBoolean("bold", true)) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+                statsText.typeface = android.graphics.Typeface.create(fontFamily, fontStyle)
+                val hudPalette = intArrayOf(
+                    0xFF00FF66.toInt(),0xFF00D9FF.toInt(),0xFFB56BFF.toInt(),0xFFFFD54F.toInt(),
+                    0xFFFF7043.toInt(),Color.WHITE,0xFFFF5252.toInt(),0xFF69F0AE.toInt(),
+                    0xFF40C4FF.toInt(),0xFFE040FB.toInt(),0xFFFFAB40.toInt(),0xFFB2FF59.toInt(),
+                    0xFF18FFFF.toInt(),0xFFFF80AB.toInt(),0xFFEA80FC.toInt(),0xFFFFF176.toInt(),
+                    0xFF90CAF9.toInt(),0xFFB0BEC5.toInt()
+                )
+                statsText.setTextColor(hudPalette[hudAppearance.getInt("text_color_index", 5).coerceIn(0, hudPalette.lastIndex)])
+                // Winlator's scale slider is centered at 1x and ranges from 0x to 2x.
+                val hudScale = (hudAppearance.getInt("hud_scale", 50).coerceIn(0, 100) / 50f).coerceIn(0f, 2f)
+                statsText.scaleX = hudScale
+                statsText.scaleY = hudScale
+                val parentWidth = hudContainer.width
+                val widthPercent = hudAppearance.getInt("width_pct", 0).coerceIn(0, 100)
+                val savedWidth = hudAppearance.getInt("width_px", 0)
+                val savedHeight = hudAppearance.getInt("height_px", 0)
+                val hudParams = statsText.layoutParams
+                hudParams.width = when {
+                    savedWidth > 0 -> savedWidth.coerceAtMost(parentWidth.coerceAtLeast(savedWidth))
+                    widthPercent > 0 && parentWidth > 0 -> (parentWidth * widthPercent / 100).coerceAtLeast(pad(80))
+                    else -> ViewGroup.LayoutParams.WRAP_CONTENT
+                }
+                hudParams.height = if (savedHeight > 0) savedHeight else ViewGroup.LayoutParams.WRAP_CONTENT
+                statsText.layoutParams = hudParams
+                val padding = hudAppearance.getInt("padding", 6).coerceIn(0, 24)
+                statsText.setPadding(pad(padding), pad(padding), pad(padding), pad(padding))
+                statsText.gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+                val bgSwatches = intArrayOf(
+                    0xFF000000.toInt(), 0xFF101D36.toInt(), 0xFF202020.toInt(),
+                    0xFF30343B.toInt(), 0xFF172846.toInt(), 0xFF000000.toInt()
+                )
+                val bgColor = bgSwatches[hudAppearance.getInt("bg_color_index", 0).coerceIn(0, bgSwatches.lastIndex)]
+                val bgAlpha = hudAppearance.getInt("bg_alpha", 100).coerceIn(0, 100)
+                val corner = pad(hudAppearance.getInt("corner", 5).coerceIn(0, 24)).toFloat()
+                val borderWidth = pad(hudAppearance.getInt("border_width", 0).coerceIn(0, 5))
+                val borderColors = intArrayOf(0xFFFFD45A.toInt(), 0xFFFFFFFF.toInt(), 0xFF00D9FF.toInt(), 0xFF69F0AE.toInt(), 0xFFFF5252.toInt())
+                val borderColor = borderColors[hudAppearance.getInt("border_color_index", 0).coerceIn(0, borderColors.lastIndex)]
+                statsText.background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.argb((180 * bgAlpha / 100f).toInt(), Color.red(bgColor), Color.green(bgColor), Color.blue(bgColor)))
+                    cornerRadius = corner
+                    if (borderWidth > 0) setStroke(borderWidth, borderColor)
+                }
+'''
+m = list(appearance_pattern.finditer(s))
+if len(m) != 1:
+    raise SystemExit(f"HUD appearance block guard failed: expected 1, found {len(m)}")
+s = appearance_pattern.sub(lambda _: appearance_code, s, count=1)
+
+# Add the Winlator scale/opacity/background and position/size controls to Appearance.
+appearance_insert_anchor = '''                          content.addView(horizontal)
+                          AlertDialog.Builder(this@GameActivity)'''
+appearance_insert = r'''                          content.addView(horizontal)
+                          addSlider("HUD scale (Winlator 0x–2x)", "hud_scale", 0, 100, 50)
+                          addSlider("Panel width (0 = Auto)", "width_pct", 0, 100, 0)
+                          addSlider("Panel height dp (0 = Auto)", "height_dp", 0, 180, 0)
+                          addSlider("Panel padding", "padding", 0, 24, 6)
+                          addSlider("Background corner radius", "corner", 0, 24, 5)
+                          addSlider("Border thickness", "border_width", 0, 5, 0)
+
+                          val hudSwatchNames = arrayOf(
+                              "Green", "Cyan", "Purple", "Gold", "Orange", "White", "Red",
+                              "Mint", "Sky", "Magenta", "Amber", "Lime", "Aqua", "Pink",
+                              "Violet", "Yellow", "Blue", "Silver"
+                          )
+                          fun addHudColorPicker(labelText: String, key: String, fallback: Int) {
+                              content.addView(TextView(this@GameActivity).apply {
+                                  text = labelText
+                                  setTextColor(Color.WHITE)
+                                  setPadding(0, pad(6), 0, pad(2))
+                              })
+                              content.addView(android.widget.Spinner(this@GameActivity).apply {
+                                  adapter = android.widget.ArrayAdapter(
+                                      this@GameActivity,
+                                      android.R.layout.simple_spinner_dropdown_item,
+                                      hudSwatchNames,
+                                  )
+                                  setSelection(appearance.getInt(key, fallback).coerceIn(0, hudSwatchNames.lastIndex))
+                                  onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                                      override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                                      override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                                          appearance.edit().putInt(key, position).apply()
+                                      }
+                                  }
+                              })
+                          }
+                          addHudColorPicker("Background color", "bg_color_index", 0)
+                          addHudColorPicker("Border color", "border_color_index", 0)
+                          addHudColorPicker("FPS label color", "color_fps", 0)
+                          addHudColorPicker("GPU label color", "color_gpu", 2)
+                          addHudColorPicker("CPU label color", "color_cpu", 1)
+                          addHudColorPicker("RAM label color", "color_ram", 5)
+                          addHudColorPicker("Renderer label color", "color_renderer", 3)
+                          addHudColorPicker("Temperature label color", "color_temperature", 6)
+                          addHudColorPicker("Power label color", "color_power", 7)
+                          val fontFamilySpinner = android.widget.Spinner(this@GameActivity).apply {
+                              adapter = android.widget.ArrayAdapter(
+                                  this@GameActivity,
+                                  android.R.layout.simple_spinner_dropdown_item,
+                                  arrayOf("Monospace", "Sans Serif", "Serif"),
+                              )
+                              setSelection(appearance.getInt("font_family", 0).coerceIn(0, 2))
+                              onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                                  override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                                  override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                                      appearance.edit().putInt("font_family", position).apply()
+                                  }
+                              }
+                          }
+                          content.addView(TextView(this@GameActivity).apply { text = "Font family"; setTextColor(Color.WHITE) })
+                          content.addView(fontFamilySpinner)
+                          AlertDialog.Builder(this@GameActivity)'''
+if appearance_insert_anchor not in s:
+    raise SystemExit("HUD Appearance controls insertion anchor missing")
+s = s.replace(appearance_insert_anchor, appearance_insert, 1)
+
+# Keep the output idempotent and verify the critical behavior is present.
+checks = {
+    "Winlator tap orientation toggle": 'putBoolean("horizontal", !horizontal)' in s,
+    "Free drag position persistence": 'putFloat("x", view.x)' in s and 'putFloat("y", view.y)' in s,
+    "Resizable lower-right corner": "hudResizing" in s and 'putInt("width_px", view.width)' in s,
+    "Winlator scale": 'getInt("hud_scale", 50)' in s and "statsText.scaleX = hudScale" in s,
+    "Background opacity": 'getInt("bg_alpha", 100)' in s and "GradientDrawable()" in s,
+    "Per-metric editable colors": 'getInt(key, fallback)' in s and 'addHudColorPicker("FPS label color"' in s,
+    "Font family": 'getInt("font_family", 0)' in s,
+    "20:9 panel width control": 'addSlider("Panel width (0 = Auto)"' in s,
+}
+for name, ok in checks.items():
+    print(f"{name}: {'OK' if ok else 'MISSING'}")
+if not all(checks.values()):
+    raise SystemExit("Winlator-style KOX HUD implementation verification failed")
+
+game.write_text(s, encoding="utf-8")
+print("Winlator Modern HUD interaction, metrics palette, scale/alpha and KOX panel customization applied.")
