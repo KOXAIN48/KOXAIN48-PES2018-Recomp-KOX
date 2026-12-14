@@ -324,8 +324,8 @@ s = s[:horizontal_line_end + 1] + appearance_insert + s[horizontal_line_end + 1:
 # Keep the output idempotent and verify the critical behavior is present.
 checks = {
     "Winlator tap orientation toggle": 'putBoolean("horizontal", !horizontal)' in s,
-    "Free drag position persistence": 'putFloat("x", view.x)' in s and 'putFloat("y", view.y)' in s,
-    "Resizable lower-right corner": "hudResizing" in s and 'putInt("width_pct",' in s,
+    "Free drag position persistence": 'putFloat("x", hudContainer.x)' in s and 'putFloat("y", hudContainer.y)' in s,
+    "Resizable lower-right corner": "hudResizing" in s and 'putInt("width_px", view.width)' in s,
     "Winlator scale": 'getInt("hud_scale", 50)' in s and "statsText.scaleX = hudScale" in s,
     "Background opacity": 'getInt("bg_alpha", 100)' in s and "GradientDrawable()" in s,
     "Per-metric editable colors": 'getInt(key, fallback)' in s and 'addHudColorPicker("FPS label color"' in s,
