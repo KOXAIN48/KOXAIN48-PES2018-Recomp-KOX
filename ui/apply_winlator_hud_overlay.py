@@ -78,8 +78,8 @@ touch = r'''                  // Winlator Modern interaction: drag anywhere; res
                                       hudPositionStore.edit()
                                           .putFloat("x", view.x)
                                           .putFloat("y", view.y)
-                                          .putInt("width_px", view.width)
-                                          .putInt("height_px", view.height)
+                                          .putInt("width_pct", ((view.width * 100) / parent.width.coerceAtLeast(1)).coerceIn(10, 100))
+                                          .putInt("height_dp", (view.height / resources.displayMetrics.density).toInt().coerceIn(24, 180))
                                           .apply()
                                   } else {
                                       // Winlator Modern switches horizontal / vertical with a tap.
@@ -112,12 +112,12 @@ color_method = r'''    // Winlator Modern metric palette: individual Paint-equiv
                   val styled = android.text.SpannableString(source)
                   val appearance = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
                   val swatches = intArrayOf(
-                      0xFF76FF03.toInt(), 0xFF00E5FF.toInt(), 0xFFE040FB.toInt(),
-                      0xFFFFEA00.toInt(), 0xFFB000FF.toInt(), 0xFFB0FFB0.toInt(),
-                      0xFFEF5350.toInt(), 0xFFFF8000.toInt(), 0xFF40C440.toInt(),
-                      0xFFA9D6FF.toInt(), 0xFF00E676.toInt(), 0xFFFFFFFF.toInt(),
+                      0xFF000000.toInt(), 0xFF76FF03.toInt(), 0xFF00E5FF.toInt(),
+                      0xFFE040FB.toInt(), 0xFFFFEA00.toInt(), 0xFFFF8000.toInt(),
+                      0xFFEF5350.toInt(), 0xFF40C440.toInt(), 0xFFA9D6FF.toInt(),
+                      0xFFB0FFB0.toInt(), 0xFF00E676.toInt(), 0xFFFFFFFF.toInt(),
                       0xFF40C4FF.toInt(), 0xFFFFAB40.toInt(), 0xFFFF80AB.toInt(),
-                      0xFFB2FF59.toInt(), 0xFF90CAF9.toInt(), 0xFFB0BEC5.toInt(),
+                      0xFFB2FF59.toInt(), 0xFF18FFFF.toInt(), 0xFFB0BEC5.toInt(),
                   )
                   fun metricColor(key: String, fallback: Int) =
                       swatches[appearance.getInt(key, fallback).coerceIn(0, swatches.lastIndex)]
@@ -147,7 +147,7 @@ color_method = r'''    // Winlator Modern metric palette: individual Paint-equiv
 
 '''
 method_pattern = re.compile(
-    r"(?ms)^ {12}private fun koxColorizeHud\(source: CharSequence\): CharSequence \{.*?^ {12}\}\n(?= {12}override fun onStatus)"
+    r"(?ms)^[ \\t]*private fun koxColorizeHud\\(source: CharSequence\\): CharSequence \\{.*?^[ \\t]*\\}\\n(?=[ \\t]*override fun onStatus)"
 )
 if "private fun koxColorizeHud(" not in s:
     raise SystemExit("KOX HUD color function anchor missing")
@@ -189,21 +189,30 @@ appearance_code = r'''                val hudAppearance = getSharedPreferences("
                 val parentWidth = hudContainer.width
                 val widthPercent = hudAppearance.getInt("width_pct", 0).coerceIn(0, 100)
                 val savedWidth = hudAppearance.getInt("width_px", 0)
+                val heightDp = hudAppearance.getInt("height_dp", 0).coerceIn(0, 180)
                 val savedHeight = hudAppearance.getInt("height_px", 0)
                 val hudParams = statsText.layoutParams
                 hudParams.width = when {
-                    savedWidth > 0 -> savedWidth.coerceAtMost(parentWidth.coerceAtLeast(savedWidth))
                     widthPercent > 0 && parentWidth > 0 -> (parentWidth * widthPercent / 100).coerceAtLeast(pad(80))
+                    savedWidth > 0 -> savedWidth.coerceAtMost(parentWidth.coerceAtLeast(savedWidth))
                     else -> ViewGroup.LayoutParams.WRAP_CONTENT
                 }
-                hudParams.height = if (savedHeight > 0) savedHeight else ViewGroup.LayoutParams.WRAP_CONTENT
+                hudParams.height = when {
+                    heightDp > 0 -> pad(heightDp)
+                    savedHeight > 0 -> savedHeight
+                    else -> ViewGroup.LayoutParams.WRAP_CONTENT
+                }
                 statsText.layoutParams = hudParams
                 val padding = hudAppearance.getInt("padding", 6).coerceIn(0, 24)
                 statsText.setPadding(pad(padding), pad(padding), pad(padding), pad(padding))
                 statsText.gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
                 val bgSwatches = intArrayOf(
-                    0xFF000000.toInt(), 0xFF101D36.toInt(), 0xFF202020.toInt(),
-                    0xFF30343B.toInt(), 0xFF172846.toInt(), 0xFF000000.toInt()
+                    0xFF000000.toInt(), 0xFF76FF03.toInt(), 0xFF00E5FF.toInt(),
+                    0xFFE040FB.toInt(), 0xFFFFEA00.toInt(), 0xFFFF8000.toInt(),
+                    0xFFEF5350.toInt(), 0xFF40C440.toInt(), 0xFFA9D6FF.toInt(),
+                    0xFFB0FFB0.toInt(), 0xFF00E676.toInt(), Color.WHITE,
+                    0xFF40C4FF.toInt(), 0xFFFFAB40.toInt(), 0xFFFF80AB.toInt(),
+                    0xFFB2FF59.toInt(), 0xFF18FFFF.toInt(), 0xFFB0BEC5.toInt()
                 )
                 val bgColor = bgSwatches[hudAppearance.getInt("bg_color_index", 0).coerceIn(0, bgSwatches.lastIndex)]
                 val bgAlpha = hudAppearance.getInt("bg_alpha", 100).coerceIn(0, 100)
@@ -234,9 +243,9 @@ appearance_insert = r'''                          content.addView(horizontal)
                           addSlider("Border thickness", "border_width", 0, 5, 0)
 
                           val hudSwatchNames = arrayOf(
-                              "Green", "Cyan", "Purple", "Gold", "Orange", "White", "Red",
-                              "Mint", "Sky", "Magenta", "Amber", "Lime", "Aqua", "Pink",
-                              "Violet", "Yellow", "Blue", "Silver"
+                              "Black", "Green", "Cyan", "Purple", "Gold", "Orange", "Red",
+                              "Mint", "Sky", "Pale Green", "Light Green", "White", "Blue",
+                              "Amber", "Pink", "Lime", "Aqua", "Silver"
                           )
                           fun addHudColorPicker(labelText: String, key: String, fallback: Int) {
                               content.addView(TextView(this@GameActivity).apply {
@@ -293,7 +302,7 @@ s = s.replace(appearance_insert_anchor, appearance_insert, 1)
 checks = {
     "Winlator tap orientation toggle": 'putBoolean("horizontal", !horizontal)' in s,
     "Free drag position persistence": 'putFloat("x", view.x)' in s and 'putFloat("y", view.y)' in s,
-    "Resizable lower-right corner": "hudResizing" in s and 'putInt("width_px", view.width)' in s,
+    "Resizable lower-right corner": "hudResizing" in s and 'putInt("width_pct",' in s,
     "Winlator scale": 'getInt("hud_scale", 50)' in s and "statsText.scaleX = hudScale" in s,
     "Background opacity": 'getInt("bg_alpha", 100)' in s and "GradientDrawable()" in s,
     "Per-metric editable colors": 'getInt(key, fallback)' in s and 'addHudColorPicker("FPS label color"' in s,
