@@ -19,21 +19,21 @@ touch_close_line = s.find("\n", touch_end_pos)
 touch_close_end = s.find("\n", touch_close_line + 1)
 if touch_close_line < 0 or touch_close_end < 0:
     raise SystemExit("Winlator HUD legacy position restore block is incomplete")
-touch = r'''                  // Winlator Modern interaction: drag anywhere; resize from lower-right.
+touch = r'''                  // Move the HUD container in the full-screen root; statsText's parent
+                  // is only as wide as the label and cannot provide a draggable area.
                   // kox_fps_hud_drag: compatibility marker for the existing HUD-preservation guard.
-                  // Coordinates are stored in the HUD parent coordinate space, not translations.
                   val hudPositionStore = getSharedPreferences("kox_fps_hud", MODE_PRIVATE)
                   statsText.isClickable = true
                   statsText.isFocusable = true
                   statsText.elevation = pad(12).toFloat()
                   statsText.setPadding(pad(6), pad(6), pad(6), pad(6))
-                  statsText.post {
-                      val parent = statsText.parent as? View
-                      if (parent != null && parent.width > 0 && parent.height > 0) {
-                          val maxX = (parent.width - statsText.width).coerceAtLeast(0).toFloat()
-                          val maxY = (parent.height - statsText.height).coerceAtLeast(0).toFloat()
-                          statsText.x = hudPositionStore.getFloat("x", pad(12).toFloat()).coerceIn(0f, maxX)
-                          statsText.y = hudPositionStore.getFloat("y", pad(12).toFloat()).coerceIn(0f, maxY)
+                  hudContainer.post {
+                      val rootView = hudContainer.parent as? View
+                      if (rootView != null && rootView.width > 0 && rootView.height > 0) {
+                          val maxX = (rootView.width - hudContainer.width).coerceAtLeast(0).toFloat()
+                          val maxY = (rootView.height - hudContainer.height).coerceAtLeast(0).toFloat()
+                          hudContainer.x = hudPositionStore.getFloat("x", pad(8).toFloat()).coerceIn(0f, maxX)
+                          hudContainer.y = hudPositionStore.getFloat("y", pad(6).toFloat()).coerceIn(0f, maxY)
                       }
                   }
                   var hudDownX = 0f
@@ -45,13 +45,13 @@ touch = r'''                  // Winlator Modern interaction: drag anywhere; res
                   var hudDragged = false
                   var hudResizing = false
                   statsText.setOnTouchListener { view, event ->
-                      val parent = view.parent as? View
+                      val rootView = hudContainer.parent as? View
                       when (event.actionMasked) {
                           android.view.MotionEvent.ACTION_DOWN -> {
                               hudDownX = event.rawX
                               hudDownY = event.rawY
-                              hudStartX = view.x
-                              hudStartY = view.y
+                              hudStartX = hudContainer.x
+                              hudStartY = hudContainer.y
                               hudStartWidth = view.width
                               hudStartHeight = view.height
                               hudDragged = false
@@ -63,41 +63,38 @@ touch = r'''                  // Winlator Modern interaction: drag anywhere; res
                               val dx = event.rawX - hudDownX
                               val dy = event.rawY - hudDownY
                               if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > pad(4)) hudDragged = true
-                              if (hudDragged && parent != null) {
+                              if (hudDragged && rootView != null) {
                                   if (hudResizing) {
                                       val lp = view.layoutParams
-                                      val maxWidth = (parent.width - hudStartX.toInt()).coerceAtLeast(pad(80))
-                                      val maxHeight = (parent.height - hudStartY.toInt()).coerceAtLeast(pad(28))
+                                      val maxWidth = (rootView.width - hudStartX.toInt()).coerceAtLeast(pad(80))
+                                      val maxHeight = (rootView.height - hudStartY.toInt()).coerceAtLeast(pad(28))
                                       lp.width = (hudStartWidth + dx.toInt()).coerceIn(pad(80), maxWidth)
                                       lp.height = (hudStartHeight + dy.toInt()).coerceIn(pad(28), maxHeight)
                                       view.layoutParams = lp
-                                      view.x = hudStartX
-                                      view.y = hudStartY
                                   } else {
-                                      val maxX = (parent.width - view.width).coerceAtLeast(0).toFloat()
-                                      val maxY = (parent.height - view.height).coerceAtLeast(0).toFloat()
-                                      view.x = (hudStartX + dx).coerceIn(0f, maxX)
-                                      view.y = (hudStartY + dy).coerceIn(0f, maxY)
+                                      val maxX = (rootView.width - hudContainer.width).coerceAtLeast(0).toFloat()
+                                      val maxY = (rootView.height - hudContainer.height).coerceAtLeast(0).toFloat()
+                                      hudContainer.x = (hudStartX + dx).coerceIn(0f, maxX)
+                                      hudContainer.y = (hudStartY + dy).coerceIn(0f, maxY)
                                   }
                               }
                               true
                           }
                           android.view.MotionEvent.ACTION_UP -> {
-                              if (parent != null) {
+                              if (rootView != null) {
                                   if (hudDragged) {
                                       hudPositionStore.edit()
-                                          .putFloat("x", view.x)
-                                          .putFloat("y", view.y)
-                                          .putInt("width_pct", ((view.width * 100) / parent.width.coerceAtLeast(1)).coerceIn(10, 100))
-                                          .putInt("height_dp", (view.height / resources.displayMetrics.density).toInt().coerceIn(24, 180))
+                                          .putFloat("x", hudContainer.x)
+                                          .putFloat("y", hudContainer.y)
+                                          .putInt("width_px", view.width)
+                                          .putInt("height_px", view.height)
                                           .apply()
                                   } else {
-                                      // Winlator Modern switches horizontal / vertical with a tap.
                                       val horizontal = hudPositionStore.getBoolean("horizontal", true)
                                       hudPositionStore.edit().putBoolean("horizontal", !horizontal).apply()
                                       statsText.setSingleLine(!horizontal)
                                       statsText.maxLines = if (!horizontal) 1 else 16
-                                      view.requestLayout()
+                                      statsText.requestLayout()
                                   }
                               }
                               view.parent?.requestDisallowInterceptTouchEvent(false)
