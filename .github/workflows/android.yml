@@ -25,6 +25,10 @@ jobs:
           path: upstream
           persist-credentials: false
 
+      - name: Inject KOX multi-patch library core
+        run: |
+          python3 ui/apply_kox_patch_library.py upstream
+
       - name: Port VM GAMEDROID FPS pacing controls into KOX native renderer
         working-directory: upstream
         shell: bash
