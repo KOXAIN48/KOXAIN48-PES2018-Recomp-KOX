@@ -152,14 +152,19 @@ color_method = r'''    // Winlator Modern metric palette: individual Paint-equiv
               }
 
 '''
-method_pattern = re.compile(
-    r"(?ms)^[ \t]*private fun koxColorizeHud\(source: CharSequence\): CharSequence \{.*?^[ \t]*\}\n(?=[ \t]*override fun onStatus)"
-)
-if "private fun koxColorizeHud(" not in s:
-    raise SystemExit("KOX HUD color function anchor missing")
-s, n = method_pattern.subn(color_method, s, count=1)
-if n != 1:
-    raise SystemExit(f"Winlator metric color patch failed: {n}")
+if "private fun koxColorizeHudWinlator(" not in s:
+    companion = s.rfind("    companion object")
+    if companion < 0:
+        raise SystemExit("GameActivity companion object insertion anchor missing")
+    winlator_color_method = color_method.replace(
+        "private fun koxColorizeHud(source: CharSequence)",
+        "private fun koxColorizeHudWinlator(source: CharSequence)",
+    )
+    s = s[:companion] + winlator_color_method + "\n" + s[companion:]
+s = s.replace("koxColorizeHud(statsText.text)", "koxColorizeHudWinlator(statsText.text)")
+s = s.replace("koxColorizeHud(text)", "koxColorizeHudWinlator(text)")
+if "private fun koxColorizeHudWinlator(" not in s:
+    raise SystemExit("Winlator metric color function was not installed")
 
 # Replace the old text/background-only styling with Winlator's scale/opacity model
 # plus independently adjustable KOX width/height and rounded background bounds.
