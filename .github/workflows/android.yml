@@ -882,13 +882,11 @@ jobs:
               raise SystemExit("Patch guard failed: expected exactly one Medium preset line")
           p.write_text(s.replace(old, new))
 
-          # Extend Frame Limit from 30-60 to 30-120 FPS in 5 FPS steps.
+          # Preserve the 30-120 FPS slider installed by the preceding VM pacing port.
+          # That port uses 1-FPS steps (max=90), not this legacy 5-FPS (max=18) layout.
           prefs = Path("android/app/src/main/java/com/pes2017/recomp/Prefs.kt")
           ps = prefs.read_text()
           ps, n_get = re.subn(r'\.coerceIn\(30, 60\)', '.coerceIn(30, 120)', ps)
-          # The preceding FPS/VSync port may already have widened the setter;
-          # this stage then widens the getter. Accept either one or two edits,
-          # but require both persisted getter and setter to end at 30..120.
           if n_get not in (0, 1, 2) or ps.count('.coerceIn(30, 120)') < 2:
               raise SystemExit(f"Frame Limit preference patch guard failed: edits={n_get}, widened={ps.count('.coerceIn(30, 120)')}")
           prefs.write_text(ps)
@@ -897,15 +895,21 @@ jobs:
           ss = settings.read_text()
           ss, n_bar = re.subn(r'bar\(R\.id\.fps_limit, R\.id\.fps_limit_label, 6,', 'bar(R.id.fps_limit, R.id.fps_limit_label, 18,', ss)
           old_label = '{ if (it == 6) getString(R.string.fps_limit_off) else getString(R.string.fps_limit, 30 + it * 5) }'
-          new_label = '{ getString(R.string.fps_limit, 30 + it * 5) }'
-          # The earlier FPS/VSync step may already have widened this slider
-          # and removed the old "Off" label. Accept that completed state.
+          five_fps_label = '{ getString(R.string.fps_limit, 30 + it * 5) }'
+          one_fps_label = '{ getString(R.string.fps_limit, 30 + it) }'
           if n_bar == 1 and ss.count(old_label) == 1:
-              ss = ss.replace(old_label, new_label)
-          elif n_bar == 0 and 'bar(R.id.fps_limit, R.id.fps_limit_label, 18,' in ss and new_label in ss:
+              ss = ss.replace(old_label, five_fps_label)
+          elif n_bar == 0 and 'bar(R.id.fps_limit, R.id.fps_limit_label, 90,' in ss and one_fps_label in ss:
+              pass
+          elif n_bar == 0 and 'bar(R.id.fps_limit, R.id.fps_limit_label, 18,' in ss and five_fps_label in ss:
               pass
           else:
-              raise SystemExit(f"Frame Limit slider patch guard failed: edits={n_bar}, already_widened={ss.count('bar(R.id.fps_limit, R.id.fps_limit_label, 18,')}, new_label={ss.count(new_label)}")
+              raise SystemExit(
+                  "Frame Limit slider state unrecognized: "
+                  f"legacy_edits={n_bar}, max90={ss.count('bar(R.id.fps_limit, R.id.fps_limit_label, 90,')}, "
+                  f"max18={ss.count('bar(R.id.fps_limit, R.id.fps_limit_label, 18,')}, "
+                  f"one_fps_label={ss.count(one_fps_label)}, five_fps_label={ss.count(five_fps_label)}"
+              )
           settings.write_text(ss)
 
           game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
