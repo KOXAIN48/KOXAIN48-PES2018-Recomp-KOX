@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - experiment-skip-replay-fps375
+      - kox-jp-patch-library
 
 permissions:
   contents: read
