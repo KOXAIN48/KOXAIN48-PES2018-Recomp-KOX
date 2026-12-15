@@ -137,12 +137,49 @@ jobs:
           frame_rate = root / "runtime/frame_rate.h"
           fr = frame_rate.read_text(encoding="utf-8")
           old_limit = 'static const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES17_FPS_LIMIT", kConsole), 1000));'
-          new_limit = 'static const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES_FPS_LIMIT", env::Number("PES17_FPS_LIMIT", kConsole)), 1000));'
+          new_limit = '''static std::atomic<uint32_t> limit{ uint32_t(std::min<uint64_t>(env::Number("PES_FPS_LIMIT", env::Number("PES17_FPS_LIMIT", kConsole)), 1000)) };'''
           if old_limit in fr:
               fr = fr.replace(old_limit, new_limit)
           elif new_limit not in fr:
               raise SystemExit("frame_rate.h FPS alias source guard failed")
+          old_return = "        return limit;"
+          new_return = "        return limit.load(std::memory_order_relaxed);"
+          if old_return in fr:
+              fr = fr.replace(old_return, new_return, 1)
+          elif new_return not in fr:
+              raise SystemExit("frame_rate.h atomic FPS read guard failed")
+          marker = "    // Under the console's 60"
+          setter = '''    // Updated from the in-game HUD without restarting the native runtime.
+    inline void SetLimit(uint32_t value)
+    {
+        limit.store(std::min(value, 1000u), std::memory_order_relaxed);
+    }
+
+'''
+          if "inline void SetLimit(uint32_t value)" not in fr:
+              if fr.count(marker) != 1: raise SystemExit("frame_rate.h SetLimit insertion guard failed")
+              fr = fr.replace(marker, setter + marker, 1)
+          if "#include <atomic>" not in fr:
+              fr = fr.replace("#include <algorithm>", "#include <algorithm>\\n#include <atomic>", 1)
           frame_rate.write_text(fr, encoding="utf-8")
+
+          jni = root / "runtime/android/jni.cpp"
+          js = jni.read_text(encoding="utf-8")
+          include = '#include "../env.h"'
+          if '#include "../frame_rate.h"' not in js:
+              if js.count(include) != 1: raise SystemExit("jni.cpp frame-rate include guard failed")
+              js = js.replace(include, include + '\\n#include "../frame_rate.h"', 1)
+          option_anchor = '''    if (text.empty()) unsetenv(name.c_str());
+    else setenv(name.c_str(), text.c_str(), 1);
+'''
+          option_update = option_anchor + '''    if (name == "PES17_FPS_LIMIT" || name == "PES_FPS_LIMIT")
+        frame_rate::SetLimit(text.empty() ? frame_rate::kConsole : uint32_t(std::strtoul(text.c_str(), nullptr, 10)));
+'''
+          if option_anchor in js:
+              js = js.replace(option_anchor, option_update, 1)
+          elif "frame_rate::SetLimit(text.empty()" not in js:
+              raise SystemExit("jni.cpp live FPS update insertion guard failed")
+          jni.write_text(js, encoding="utf-8")
 
           presenter = root / "runtime/gpu/vulkan/presenter.cpp"
           p = presenter.read_text(encoding="utf-8")
