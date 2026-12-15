@@ -135,6 +135,34 @@ for old, new in {
     "HostOf(exactWidth, into.scale)": "HostWidth(exactWidth, into.scale)",
     "HostOf(exactHeight, into.scale)": "HostHeight(exactHeight, into.scale)",
 }.items(): s = s.replace(old, new)
+
+# Preserve PES kit/name/number resolve write-back at anisotropic internal resolutions.
+# Copy the physically scaled image, then sample it back into guest-resolution memory.
+s = replace_once(s,
+    "g.scale == 1 && into.scale == 1.0f",
+    "g.scale == 1 && into.scale == 1.0f",
+    "retain guest-memory resolve write-back")
+s = replace_once(s,
+    "uint32_t imageWidth = 0, imageHeight = 0, pitchBlocks = 0, pitch = 0, endian = 0;",
+    "uint32_t imageWidth = 0, imageHeight = 0, guestWidth = 0, guestHeight = 0, pitchBlocks = 0, pitch = 0, endian = 0;",
+    "write-back guest dimensions")
+s = replace_once(s,
+    "for (uint32_t y = p.destY; y < p.destY + p.height && y < p.imageHeight; y++)\n            for (uint32_t x = p.destX; x < p.destX + p.width && x < p.imageWidth; x++)\n            {\n                const uint8_t* px = &pixels[(size_t(y) * p.imageWidth + x) * 4];",
+    "for (uint32_t y = p.destY; y < p.destY + p.height && y < p.guestHeight; y++)\n            for (uint32_t x = p.destX; x < p.destX + p.width && x < p.guestWidth; x++)\n            {\n                const uint32_t sx = std::min(p.imageWidth - 1, uint32_t(uint64_t(x) * p.imageWidth / p.guestWidth));\n                const uint32_t sy = std::min(p.imageHeight - 1, uint32_t(uint64_t(y) * p.imageHeight / p.guestHeight));\n                const uint8_t* px = &pixels[(size_t(sy) * p.imageWidth + sx) * 4];",
+    "scaled resolve write-back sampling")
+s = replace_once(s,
+    "if (!TakeStaging(VkDeviceSize(into.width) * into.height * 4, p.staging)) return;",
+    "const uint32_t imageWidth = HostWidth(into.width, into.scale);\n        const uint32_t imageHeight = HostHeight(into.height, into.scale);\n        if (!TakeStaging(VkDeviceSize(imageWidth) * imageHeight * 4, p.staging)) return;",
+    "scaled resolve write-back staging size")
+s = replace_once(s,
+    "p.imageWidth = into.width; p.imageHeight = into.height;",
+    "p.imageWidth = imageWidth; p.imageHeight = imageHeight;\n        p.guestWidth = into.width; p.guestHeight = into.height;",
+    "scaled resolve write-back dimensions")
+s = replace_once(s,
+    "const uint32_t w = into.width, h = into.height;",
+    "const uint32_t w = imageWidth, h = imageHeight;",
+    "scaled resolve write-back copy extent")
+
 if "HostOf(width, s)" in s or "HostOf(height, s)" in s: raise SystemExit("renderer_resolve.cpp retains isotropic resolve dimensions")
 p.write_text(s, encoding="utf-8")
 
