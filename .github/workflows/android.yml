@@ -1758,6 +1758,8 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
+          settings = Path("android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt")
+          kt = settings.read_text(encoding="utf-8")
           panel = Path("android/app/src/main/java/com/pes2017/recomp/KoxShaderPanel.kt")
           src = panel.read_text(encoding="utf-8")
           start = src.find("fun refresh(uriText: String?) {")
@@ -2080,6 +2082,76 @@ jobs:
           print("Verified: no built-in shader preset UI/callbacks/labels remain in generated Android source.")
           print("Shader folder URI and recursive SAF scanner verified.")
           print(f"Preset row containers removed: {row_count}")
+          PY
+
+      - name: Move FPS lock into left scrollable FPS HUD panel
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          settings = Path('android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt')
+          ss = settings.read_text(encoding='utf-8')
+          ss, n = re.subn(r'(?ms)^\s*bar\(R\.id\.fps_limit, R\.id\.fps_limit_label, 90,.*?\n\s*\}\s*', '', ss, count=1)
+          if n != 1: raise SystemExit(f'Expected one Settings FPS lock binding, removed {n}')
+          settings.write_text(ss, encoding='utf-8')
+          layout = Path('android/app/src/main/res/layout/activity_settings.xml')
+          xml = layout.read_text(encoding='utf-8')
+          for view_id in ('fps_limit_label', 'fps_limit'):
+              xml, count = re.subn(r'\s*<(?:TextView|SeekBar)\b(?=[^>]*android:id="@\+id/' + view_id + r'")[^>]*/>', '', xml, count=1, flags=re.S)
+              if count != 1: raise SystemExit(f'Could not remove old Settings view {view_id}')
+          xml = re.sub(r'\s*<TextView\b(?=[^>]*android:text="@string/fps_limit_hint")[^>]*/>', '', xml, count=1, flags=re.S)
+          layout.write_text(xml, encoding='utf-8')
+          game = Path('android/app/src/main/java/com/pes2017/recomp/GameActivity.kt')
+          gs = game.read_text(encoding='utf-8')
+          anchor = '''                  checklist.addView(appearanceButton, LinearLayout.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                  ))
+'''
+          addition = anchor + '''                  val fpsLockLabel = TextView(this).apply {
+                      text = "FPS LOCK: ${prefs.fpsLimit}"
+                      setTextColor(Color.WHITE)
+                      textSize = 14f
+                      setPadding(pad(4), pad(14), pad(4), pad(2))
+                  }
+                  checklist.addView(fpsLockLabel)
+                  checklist.addView(SeekBar(this).apply {
+                      max = 90
+                      progress = (prefs.fpsLimit - 30).coerceIn(0, 90)
+                      setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                          override fun onProgressChanged(seekBar: SeekBar, value: Int, fromUser: Boolean) {
+                              if (!fromUser) return
+                              val fpsValue = value + 30
+                              prefs.fpsLimit = fpsValue
+                              fpsLockLabel.text = "FPS LOCK: $fpsValue"
+                              NativeBridge.nativeSetOption("PES17_FPS_LIMIT", if (prefs.frameGeneration) "30" else fpsValue.toString())
+                          }
+                          override fun onStartTrackingTouch(seekBar: SeekBar) {}
+                          override fun onStopTrackingTouch(seekBar: SeekBar) {}
+                      })
+                  })
+'''
+          if gs.count(anchor) != 1: raise SystemExit('FPS HUD insertion anchor mismatch')
+          gs = gs.replace(anchor, addition, 1)
+          gs = gs.replace('''                      .setView(checklist)''', '''                      .setView(ScrollView(this).apply {
+                          isFillViewport = true
+                          addView(checklist)
+                      })''', 1)
+          gs = gs.replace('''                      window.setLayout(
+                          minOf(pad(420), (resources.displayMetrics.widthPixels * 0.92f).roundToInt()),
+                          ViewGroup.LayoutParams.WRAP_CONTENT,
+                      )''', '''                      window.attributes = window.attributes.apply {
+                          gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                      }
+                      window.setLayout(
+                          minOf(pad(340), (resources.displayMetrics.widthPixels * 0.84f).roundToInt()),
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                      )''', 1)
+          if 'ScrollView(this).apply {' not in gs or 'gravity = Gravity.START or Gravity.CENTER_VERTICAL' not in gs or 'NativeBridge.nativeSetOption("PES17_FPS_LIMIT"' not in gs:
+              raise SystemExit('FPS HUD panel verification failed')
+          game.write_text(gs, encoding='utf-8')
+          print('FPS Lock moved into left-side scrollable FPS HUD; 30-120 FPS, 1 FPS steps, live native update.')
           PY
 
       - name: Apply KOX navy-gold launcher UI
