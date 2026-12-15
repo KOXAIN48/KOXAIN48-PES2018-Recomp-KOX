@@ -2108,7 +2108,7 @@ jobs:
           anchor = '''                  checklist.addView(appearanceButton, LinearLayout.LayoutParams(
                       ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                   ))
-'''
+          '''
           addition = anchor + '''                  val fpsLockLabel = TextView(this).apply {
                       text = "FPS LOCK: ${prefs.fpsLimit}"
                       setTextColor(Color.WHITE)
@@ -2131,7 +2131,7 @@ jobs:
                           override fun onStopTrackingTouch(seekBar: SeekBar) {}
                       })
                   })
-'''
+          '''
           if gs.count(anchor) != 1: raise SystemExit('FPS HUD insertion anchor mismatch')
           gs = gs.replace(anchor, addition, 1)
           gs = gs.replace('''                      .setView(checklist)''', '''                      .setView(ScrollView(this).apply {
