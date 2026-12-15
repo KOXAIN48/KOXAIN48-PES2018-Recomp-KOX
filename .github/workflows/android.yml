@@ -914,70 +914,640 @@ jobs:
 
           game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
           gs = game.read_text()
-          # Replace Limit() by locating its function boundaries, not indentation-sensitive text.
-          start_limit = h.find("    inline uint32_t Limit()")
-          if start_limit >= 0 and "inline void SetLimit(uint32_t value)" not in h:
-              end_limit = h.find("    // Under the console's 60", start_limit)
-              if end_limit < 0:
-                  raise SystemExit("Frame-rate Limit() end marker not found")
-              new_limit = """    inline std::atomic<uint32_t>& RuntimeLimit()
-              {
-                  static std::atomic<uint32_t> limit{
-                      uint32_t(std::min<uint64_t>(env::Number("PES17_FPS_LIMIT", kConsole), 1000))
-                  };
-                  return limit;
+          old_limit = '''        val fpsLimit = when {
+                      prefs.frameGeneration -> "30"
+                      prefs.fpsLimit < 60 -> prefs.fpsLimit.toString()
+                      else -> ""
+                  }
+                  NativeBridge.nativeSetOption("PES17_FPS_LIMIT", fpsOverride?.takeIf { it.isNotEmpty() } ?: fpsLimit)'''
+          new_limit = '''        val fpsLimit = when {
+                      prefs.frameGeneration -> "30"
+                      else -> prefs.fpsLimit.toString()
+                  }
+                  NativeBridge.nativeSetOption("PES17_FPS_LIMIT", fpsOverride?.takeIf { it.isNotEmpty() } ?: fpsLimit)'''
+          new_limit_current = 'val fpsLimit = if (prefs.frameGeneration) "30" else prefs.fpsLimit.toString()'
+          if gs.count(old_limit) == 1:
+              gs = gs.replace(old_limit, new_limit)
+          elif gs.count(new_limit_current) == 1 and 'NativeBridge.nativeSetOption("PES17_FPS_LIMIT"' in gs:
+              pass  # Already widened by the earlier FPS/VSync port.
+          else:
+              raise SystemExit(f"Frame Limit native dispatch patch guard failed: old={gs.count(old_limit)}, current={gs.count(new_limit_current)}")
+          game.write_text(gs)
+
+          # Port the VM's interval-based pacing principle into KOX's swap path.
+          # VM reference: Renderer::SetTargetInterval / Display::PaceBrake use
+          # a steady-clock target interval; KOX applies the same deadline model
+          # in frame_rate::PaceSwap without importing the VM's incompatible JNI.
+          frame_path = Path("runtime/frame_rate.h")
+          frame_rate = frame_path.read_text()
+          old_guard = "if (limit == 0 || limit >= kConsole) return;"
+          new_guard = "if (limit == 0 || limit == kConsole) return;"
+          if old_guard in frame_rate:
+              frame_rate = frame_rate.replace(old_guard, new_guard, 1)
+          elif new_guard not in frame_rate:
+              raise SystemExit("Native FPS pacing guard not found")
+          old_period = "const auto period = std::chrono::microseconds(1000000 / limit);"
+          new_period = "const auto period = std::chrono::nanoseconds(1000000000LL / limit);"
+          if old_period in frame_rate:
+              frame_rate = frame_rate.replace(old_period, new_period, 1)
+          elif new_period not in frame_rate:
+              raise SystemExit("Native FPS pacing period not found")
+          frame_path.write_text(frame_rate)
+          if "limit >= kConsole" in frame_rate or new_guard not in frame_rate or new_period not in frame_rate:
+              raise SystemExit("Native FPS pacing interval port verification failed")
+
+          # Extend the texture-memory slider to 12 GB (96 x 128 MB).
+          root = Path(".")
+          settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
+          s = settings.read_text()
+          s, n1 = re.subn(r'bar\(R\.id\.texture_budget, R\.id\.texture_label, 15,', 'bar(R.id.texture_budget, R.id.texture_label, 96,', s)
+          s, n2 = re.subn(r'\.coerceIn\(1, 15\)', '.coerceIn(1, 96)', s)
+          if n1 != 1 or n2 != 1:
+              raise SystemExit(f"Texture slider patch guard failed: max={n1}, clamp={n2}")
+          settings.write_text(s)
+
+          # Store a selectable display refresh rate.
+          prefs = root / "android/app/src/main/java/com/pes2017/recomp/Prefs.kt"
+          s = prefs.read_text()
+          old_property = """    var prefer60Hz: Boolean
+                  get() = store.getBoolean(KEY_60HZ, true)
+                  set(value) = store.edit().putBoolean(KEY_60HZ, value).apply()"""
+          new_property = """    var displayRefreshRate: Int
+                  get() = store.getInt(KEY_DISPLAY_REFRESH_RATE, 60).let { if (it in intArrayOf(30, 60, 90, 120)) it else 60 }
+                  set(value) = store.edit().putInt(KEY_DISPLAY_REFRESH_RATE, value.takeIf { it in intArrayOf(30, 60, 90, 120) } ?: 60).apply()"""
+          if s.count(old_property) != 1:
+              raise SystemExit("Display preference property patch guard failed")
+          s = s.replace(old_property, new_property)
+          old_key = '        private const val KEY_60HZ = "prefer60Hz"'
+          new_key = '        private const val KEY_DISPLAY_REFRESH_RATE = "displayRefreshRate"'
+          if s.count(old_key) != 1:
+              raise SystemExit("Display preference key patch guard failed")
+          prefs.write_text(s.replace(old_key, new_key))
+
+          # Replace the legacy toggle with a 30/60/90/120-Hz selector.
+          settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
+          s = settings.read_text()
+          old = '        switch(R.id.prefer60, prefs.prefer60Hz) { prefs.prefer60Hz = it }'
+          new = '''        run {
+              val oldSwitch = findViewById<SwitchCompat>(R.id.prefer60)
+              val group = oldSwitch.parent as android.view.ViewGroup
+              val index = group.indexOfChild(oldSwitch)
+              oldSwitch.visibility = android.view.View.GONE
+              if (index + 1 < group.childCount) group.getChildAt(index + 1).visibility = android.view.View.GONE
+              val label = TextView(this).apply {
+                  text = "Lock Display Refresh Rate"
+                  setPadding(0, 8, 0, 4)
               }
-
-              inline uint32_t Limit()
-              {
-                  return RuntimeLimit().load(std::memory_order_relaxed);
-              }
-
-              inline void SetLimit(uint32_t value)
-              {
-                  RuntimeLimit().store(std::clamp(value, 30u, 120u), std::memory_order_relaxed);
-              }
-
-          """
-              h = h[:start_limit] + new_limit + h[end_limit:]
-          elif "inline void SetLimit(uint32_t value)" not in h:
-              raise SystemExit("Frame-rate Limit() function anchor not found")
-          if "inline void SetLimit(uint32_t value)" not in h or "std::atomic<uint32_t>& RuntimeLimit()" not in h:
-              raise SystemExit("Frame-rate runtime limiter verification failed")
-          rate.write_text(h, encoding="utf-8")
-
-          # nativeSetOption remains the persistence/environment bridge and now also updates
-          # the live frame limiter without racing on getenv()/setenv().
-          jni = Path("runtime/android/jni.cpp")
-          c = jni.read_text(encoding="utf-8")
-          if '#include "../frame_rate.h"' not in c:
-              c = c.replace('#include "../run.h"', '#include "../run.h"\n#include "../frame_rate.h"')
-          setenv_anchor = '''    if (text.empty()) unsetenv(name.c_str());
-              else setenv(name.c_str(), text.c_str(), 1);
-          '''
-          setenv_live = '''    if (name == "PES17_FPS_LIMIT")
-              {
-                  const unsigned long parsed = text.empty() ? 60ul : std::strtoul(text.c_str(), nullptr, 10);
-                  frame_rate::SetLimit(static_cast<uint32_t>(parsed));
-                  // Avoid mutating process environment while renderer threads are running.
-                  if (!g_started.load(std::memory_order_acquire))
-                  {
-                      if (text.empty()) unsetenv(name.c_str());
-                      else setenv(name.c_str(), text.c_str(), 1);
+              val spinner = android.widget.Spinner(this)
+              val labels = listOf("30 Hz", "60 Hz", "90 Hz", "120 Hz")
+              val rates = intArrayOf(30, 60, 90, 120)
+              spinner.adapter = android.widget.ArrayAdapter(
+                  this, android.R.layout.simple_spinner_item, labels
+              ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+              group.addView(label, index, android.view.ViewGroup.LayoutParams(
+                  android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                  android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+              ))
+              group.addView(spinner, index + 1, android.view.ViewGroup.LayoutParams(
+                  android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                  android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+              ))
+              spinner.setSelection(rates.indexOf(prefs.displayRefreshRate).coerceAtLeast(0), false)
+              spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                  override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+                  override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                      prefs.displayRefreshRate = rates[position]
                   }
               }
-              else if (text.empty()) unsetenv(name.c_str());
-              else setenv(name.c_str(), text.c_str(), 1);
+          }'''
+          if s.count(old) != 1:
+              raise SystemExit("Display selector patch guard failed in SettingsActivity.kt")
+          settings.write_text(s.replace(old, new))
+
+          # Apply the selected refresh rate, using the closest supported panel mode.
+          game = root / "android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
+          s = game.read_text()
+          old_game = """        // Frame generation pairs a 30 fps game with a 60 Hz screen (PES17_FRAMEGEN).
+                  if (prefs.prefer60Hz || prefs.frameGeneration) {
+                      val attributes = window.attributes
+                      attributes.preferredRefreshRate = 60f
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          val displayObj = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display
+                          else {
+                              @Suppress("DEPRECATION")
+                              windowManager.defaultDisplay
+                          }
+                          if (displayObj != null) {
+                              val mode60 = displayObj.supportedModes.firstOrNull { kotlin.math.abs(it.refreshRate - 60f) < 1f }
+                              if (mode60 != null) {
+                                  attributes.preferredDisplayModeId = mode60.modeId
+                              }
+                          }
+                      }
+                      window.attributes = attributes
+                  }"""
+          new_game = """        // Frame generation requires 60 Hz; otherwise use the user's selected panel rate.
+                  run {
+                      val targetHz = if (prefs.frameGeneration) 60 else prefs.displayRefreshRate
+                      val attributes = window.attributes
+                      attributes.preferredRefreshRate = targetHz.toFloat()
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          val displayObj = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else {
+                              @Suppress("DEPRECATION")
+                              windowManager.defaultDisplay
+                          }
+                          val mode = displayObj?.supportedModes?.minByOrNull {
+                              kotlin.math.abs(it.refreshRate - targetHz.toFloat())
+                          }
+                          if (mode != null) attributes.preferredDisplayModeId = mode.modeId
+                      }
+                      window.attributes = attributes
+                  }"""
+          if s.count(old_game) != 1:
+              raise SystemExit("Refresh-rate runtime block patch guard failed in GameActivity.kt")
+          game.write_text(s.replace(old_game, new_game))
+
+          # Experimental Android 120 Hz guest-blank follow: the upstream presenter
+          # only lets the guest follow a 60 Hz display, which keeps game pacing at 60.
+          # At 120 Hz, follow the real present clock so the guest can request 120.
+          presenter = root / "runtime/gpu/vulkan/presenter.cpp"
+          ps = presenter.read_text()
+          # Do not depend on upstream comment wording; patch the actual pacing condition below.
+          old_rate_gate = "        if (hz >= 59.0 && hz <= 61.0)"
+          new_rate_gate = "        if ((hz >= 59.0 && hz <= 61.0) || (hz >= 119.0 && hz <= 121.0))"
+          if ps.count(old_rate_gate) != 1:
+              raise SystemExit("Android 120 Hz guest-blank patch anchor mismatch")
+          ps = ps.replace(old_rate_gate, new_rate_gate)
+
+          # Fallback for Android Vulkan drivers without VK_KHR_present_wait:
+          # use the actual Android display mode period for guest blank pacing.
+          # The present-wait path remains preferred because it measures real scanout.
+          forward_anchor = "    void FollowTheDisplay()"
+          if ps.count(forward_anchor) != 1:
+              raise SystemExit("Nanoseconds forward-declaration anchor mismatch")
+          ps = ps.replace(forward_anchor, "    int64_t Nanoseconds();\n\n" + forward_anchor, 1)
+          old_no_wait = "        if (!g.presentWait) return;"
+          new_no_wait = """        if (!g.presentWait)
+          {
+              if (hz >= 119.0 && hz <= 121.0)
+              {
+                  g.nominalNs = g.periodNs;
+                  g.guestPeriodNs.store(uint64_t(g.periodNs), std::memory_order_relaxed);
+                  g.guestPeriodAt.store(Nanoseconds(), std::memory_order_relaxed);
+                  LOGI("vulkan: VK_KHR_present_wait unavailable; using Android 120 Hz mode period for guest pacing");
+              }
+              return;
+          }"""
+          if ps.count(old_no_wait) != 1:
+              raise SystemExit("120 Hz no-present-wait fallback anchor mismatch")
+          ps = ps.replace(old_no_wait, new_no_wait)
+          old_stale = "    if (!period || Nanoseconds() - g.guestPeriodAt.load(std::memory_order_relaxed) > 500'000'000)"
+          new_stale = "    if (!period || (g.presentWait && Nanoseconds() - g.guestPeriodAt.load(std::memory_order_relaxed) > 500'000'000))"
+          if ps.count(old_stale) != 1:
+              raise SystemExit("120 Hz fallback blank-period expiry anchor mismatch")
+          ps = ps.replace(old_stale, new_stale)
+          presenter.write_text(ps)
+
+
+          # Update diagnostic text after removing the legacy prefer60Hz preference.
+          capture = root / "android/app/src/main/java/com/pes2017/recomp/CaptureSession.kt"
+          s = capture.read_text()
+          old_capture_ref = "60 Hz lock ${prefs.prefer60Hz}"
+          new_capture_ref = "selected refresh ${prefs.displayRefreshRate} Hz"
+          if s.count(old_capture_ref) != 2:
+              raise SystemExit("CaptureSession display preference patch guard failed")
+          s = s.replace(old_capture_ref, new_capture_ref)
+          if "prefs.prefer60Hz" in s:
+              raise SystemExit("Legacy prefer60Hz reference remains in CaptureSession.kt")
+          capture.write_text(s)
+
+          # Fix the in-game Graphics & Performance dialog contrast and expose
+          # the existing internal-render / match-render controls with clear names.
+          quick = root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt"
+          qs = quick.read_text()
+          old_import = "import android.app.Activity"
+          if qs.count(old_import) != 1:
+              raise SystemExit("QuickGraphics color import patch guard failed")
+          qs = qs.replace(old_import, old_import + "\nimport android.graphics.Color")
+          old_label = 'fun label(text: String) = TextView(activity).apply { this.text = text; textSize = 13f; setPadding(0, px(10), 0, 0) }'
+          new_label = 'fun label(text: String) = TextView(activity).apply { this.text = text; textSize = 13f; setTextColor(Color.rgb(0, 0, 0)); setPadding(0, px(10), 0, 0) }'
+          if qs.count(old_label) != 1:
+              raise SystemExit("QuickGraphics label contrast patch guard failed")
+          qs = qs.replace(old_label, new_label)
+          old_radio = 'RadioButton(activity).apply { text = tier.name.lowercase().replaceFirstChar { it.uppercase() }; id = View.generateViewId() }'
+          new_radio = 'RadioButton(activity).apply { text = tier.name.lowercase().replaceFirstChar { it.uppercase() }; setTextColor(Color.rgb(10, 27, 69)); id = View.generateViewId() }'
+          if qs.count(old_radio) != 1:
+              raise SystemExit("QuickGraphics preset contrast patch guard failed")
+          qs = qs.replace(old_radio, new_radio)
+          old_switch = 'fun switch(text: String) = SwitchCompat(activity).apply { this.text = text; setPadding(0, px(6), 0, px(6)) }'
+          new_switch = 'fun switch(text: String) = SwitchCompat(activity).apply { this.text = text; setTextColor(Color.rgb(10, 27, 69)); setPadding(0, px(6), 0, px(6)) }'
+          if qs.count(old_switch) != 1:
+              raise SystemExit("QuickGraphics toggle contrast patch guard failed")
+          qs = qs.replace(old_switch, new_switch)
+          qs = qs.replace('val fps = SeekBar(activity).apply { max = 6 }', 'val fps = SeekBar(activity).apply { max = 18 }')
+          qs = qs.replace('fps.progress = (v.fps - 30) / 5', 'fps.progress = ((v.fps - 30) / 5).coerceIn(0, 18)')
+          qs = qs.replace('v.fps = 30 + value * 5; fpsText.text', 'v.fps = 30 + value * 5; fpsText.text')
+          old_note = 'setText(R.string.qg_note); textSize = 11f; alpha = 0.7f; setPadding(0, px(10), 0, 0)'
+          new_note = 'setText(R.string.qg_note); textSize = 11f; setTextColor(Color.rgb(0, 0, 0)); alpha = 1f; setPadding(0, px(10), 0, 0)'
+          if qs.count(old_note) != 1:
+              raise SystemExit("QuickGraphics note contrast patch guard failed")
+          qs = qs.replace(old_note, new_note)
+          if 'max = 18' not in qs or 'setTextColor(Color.rgb(10, 27, 69))' not in qs:
+              raise SystemExit("QuickGraphics visibility / FPS verification failed")
+          quick.write_text(qs)
+
+          strings = root / "android/app/src/main/res/values/strings.xml"
+          rs = strings.read_text()
+          old_scene = '<string name="qg_scene">Scene resolution: %1$d%%</string>'
+          new_scene = '<string name="qg_scene">Match render quality: %1$d%%</string>'
+          old_scale = '<string name="qg_scale">Internal resolution: %1$dx (1x = 1280x720; 2x or 3x for powerful GPUs)</string>'
+          new_scale = '<string name="qg_scale">Internal render multiplier: %1$dx (1x = 1280x720; 2x or 3x for powerful GPUs)</string>'
+          if rs.count(old_scene) != 1 or rs.count(old_scale) != 1:
+              raise SystemExit("Graphics render labels patch guard failed")
+          strings.write_text(rs.replace(old_scene, new_scene).replace(old_scale, new_scale))
+
+          # KOX selectable display surface resolution, with aspect-ratio fitting.
+          prefs = root / "android/app/src/main/java/com/pes2017/recomp/Prefs.kt"
+          ps = prefs.read_text()
+          anchor = '''    var resolutionScale: Float
+                  get() = store.getFloat(KEY_RESOLUTION, 0f).let { if (it <= 0f) 1.0f else it }
+                  set(value) = store.edit().putFloat(KEY_RESOLUTION, value.coerceIn(0.35f, 1.0f)).apply()
           '''
-          if setenv_anchor in c:
-              c = c.replace(setenv_anchor, setenv_live, 1)
-          elif 'frame_rate::SetLimit(static_cast<uint32_t>(parsed))' not in c:
-              raise SystemExit("JNI live FPS limit insertion anchor mismatch")
-          jni.write_text(c, encoding="utf-8")
+          if ps.count(anchor) != 1: raise SystemExit("Display resolution preference anchor mismatch")
+          ps = ps.replace(anchor, anchor + '''
+              /** Output surface size; separate from the internal 1280x720 render base. */
+              var displayResolutionWidth: Int
+                  get() = store.getInt(KEY_DISPLAY_WIDTH, 2712).coerceIn(320, 7680)
+                  set(value) = store.edit().putInt(KEY_DISPLAY_WIDTH, value.coerceIn(320, 7680)).apply()
+              var displayResolutionHeight: Int
+                  get() = store.getInt(KEY_DISPLAY_HEIGHT, 1220).coerceIn(240, 4320)
+                  set(value) = store.edit().putInt(KEY_DISPLAY_HEIGHT, value.coerceIn(240, 4320)).apply()
+          ''')
+          key = '        private const val KEY_RESOLUTION = "resolutionScale"'
+          if ps.count(key) != 1: raise SystemExit("Display resolution key anchor mismatch")
+          ps = ps.replace(key, key + '''
+                  private const val KEY_DISPLAY_WIDTH = "displayResolutionWidth"
+                  private const val KEY_DISPLAY_HEIGHT = "displayResolutionHeight"''')
+          prefs.write_text(ps)
 
-          print("FPS slider moved to scrollable left HUD panel; native FPS limiter now updates atomically at runtime.")
+          settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
+          ss = settings.read_text()
+          pattern = r'(?m)^\s*bar\(R\.id\.resolution, R\.id\.resolution_label, 65, \(\(prefs\.resolutionScale \* 100f\) - 35f\)\.roundToInt\(\),\s*\{ getString\(R\.string\.resolution, it \+ 35\) \}\) \{ prefs\.resolutionScale = \(it \+ 35\) / 100f \}'
+          ss, replaced = re.subn(pattern, "        setupDisplayResolutionControl()", ss)
+          if replaced != 1: raise SystemExit(f"Display resolution settings anchor mismatch: {replaced}")
+          anchor = "    private fun bar("
+          if ss.count(anchor) != 1: raise SystemExit("Display resolution method anchor mismatch")
+          method = r'''    private fun setupDisplayResolutionControl() {
+                  val label = findViewById<TextView>(R.id.resolution_label)
+                  val oldSeek = findViewById<SeekBar>(R.id.resolution)
+                  val group = label.parent as? android.view.ViewGroup ?: return
+                  label.visibility = android.view.View.GONE
+                  oldSeek.visibility = android.view.View.GONE
+                  if (group.childCount > 2) group.getChildAt(2).visibility = android.view.View.GONE
+                  val button = Button(this).apply {
+            text = "Display Resolution: " + prefs.displayResolutionWidth + " × " + prefs.displayResolutionHeight
+            setOnClickListener { showDisplayResolutionDialog(this) }
+                  }
+                  group.addView(button, 1, android.view.ViewGroup.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                  ))
+              }
+
+              private fun showDisplayResolutionDialog(button: Button) {
+                  val wide = listOf(
+            1120 to 504, 1160 to 522, 1200 to 540, 1240 to 558, 1280 to 576,
+            1320 to 594, 1356 to 610, 1360 to 612, 1400 to 630, 1440 to 648,
+            1480 to 666, 1520 to 684, 1560 to 702, 1600 to 720, 1640 to 738,
+            1680 to 756, 1720 to 774, 1760 to 792, 1800 to 810, 1840 to 828,
+            1880 to 846, 1920 to 864, 1960 to 882, 2000 to 900, 2040 to 918,
+            2080 to 936, 2120 to 954, 2160 to 972, 2200 to 990, 2240 to 1008,
+            2280 to 1026, 2320 to 1044, 2360 to 1062, 2400 to 1080, 2440 to 1098,
+            2480 to 1116, 2520 to 1134, 2560 to 1152, 2600 to 1170, 2640 to 1188,
+            2680 to 1206, 2712 to 1220
+                  )
+                  val standard = listOf(
+            1024 to 576, 1152 to 648, 1280 to 720, 1366 to 768, 1600 to 900,
+            1920 to 1080, 2048 to 1152, 2560 to 1440, 3200 to 1800,
+            3840 to 2160, 5120 to 2880, 7680 to 4320
+                  )
+                  val choices = wide.map { Triple("20:9", it.first, it.second) } +
+            standard.map { Triple("16:9", it.first, it.second) }
+                  val labels = choices.map { it.first + " — " + it.second + " × " + it.third } + "Custom…"
+                  val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(24, 12, 24, 4)
+                  }
+                  val spinner = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_item, labels)
+                .also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+                  }
+                  val width = android.widget.EditText(this).apply {
+            hint = "Custom width (320–7680)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(prefs.displayResolutionWidth.toString())
+                  }
+                  val height = android.widget.EditText(this).apply {
+            hint = "Custom height (240–4320)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(prefs.displayResolutionHeight.toString())
+                  }
+                  box.addView(TextView(this).apply { text = "Aspect ratio / resolution" })
+                  box.addView(spinner); box.addView(width); box.addView(height)
+                  val selected = choices.indexOfFirst {
+            it.second == prefs.displayResolutionWidth && it.third == prefs.displayResolutionHeight
+                  }
+                  spinner.setSelection(if (selected >= 0) selected else choices.size)
+                  spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                if (position < choices.size) {
+                    width.setText(choices[position].second.toString())
+                    height.setText(choices[position].third.toString())
+                }
+            }
+                  }
+                  AlertDialog.Builder(this)
+            .setTitle("Display Resolution")
+            .setMessage("Game output surface only; Android system resolution is unchanged. 16:9 is fitted with side bars when needed. Restart the match to apply.")
+            .setView(box)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton("Save") { _, _ ->
+                val w = width.text.toString().toIntOrNull()
+                val h = height.text.toString().toIntOrNull()
+                if (w == null || h == null || w !in 320..7680 || h !in 240..4320) {
+                    android.widget.Toast.makeText(this, "Invalid width or height", android.widget.Toast.LENGTH_LONG).show()
+                } else {
+                    prefs.displayResolutionWidth = w
+                    prefs.displayResolutionHeight = h
+                    button.text = "Display Resolution: " + w + " × " + h
+                    android.widget.Toast.makeText(this, "Saved. Restart the match to apply.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
+              }
+
+          '''
+          ss = ss.replace(anchor, method + anchor)
+          ss = ss.replace('text = "Display Resolution: "', 'text = "Output Resolution: "')
+          ss = ss.replace('.setTitle("Display Resolution")', '.setTitle("Output Resolution")')
+          ss = ss.replace(
+              '.setMessage("Game output surface only; Android system resolution is unchanged. 16:9 is fitted with side bars when needed. Restart the match to apply.")',
+              '.setMessage("Changes the Vulkan output buffer, not the Android screen or the game scene resolution. The game scene remains 1280×720 at 1×; use Internal Render to change rendering detail. Restart the match to apply.")'
+          )
+          if "game scene remains 1280×720 at 1×" not in ss:
+              raise SystemExit("Output resolution explanation patch failed")
+          settings.write_text(ss)
+
+          game = root / "android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
+          gs = game.read_text()
+          # Patch the actual SurfaceHolder callback by matching its declarations,
+          # independent of whitespace so upstream formatting changes do not break the build.
+          surface_pattern = r'(?m)^\s*val scale = prefs\.resolutionScale\n\s*val wantedWidth = max\(320, \(surfaceView\.width \* scale\)\.roundToInt\(\)\)\n\s*val wantedHeight = max\(240, \(surfaceView\.height \* scale\)\.roundToInt\(\)\)'
+          new_surface = """                val wantedWidth = prefs.displayResolutionWidth
+                val wantedHeight = prefs.displayResolutionHeight"""
+          gs, surface_count = re.subn(surface_pattern, lambda _: new_surface, gs)
+          if surface_count != 1:
+              raise SystemExit(f"Display surface buffer patch mismatch: {surface_count}")
+          old_end_pattern = r'(?m)^        setContentView\(root\)\n    }\n\n    private fun smallButton'
+          new_end = """        setContentView(root)
+                  // Fit the selected aspect ratio; touch controls remain full-screen.
+                  root.post {
+                      val aw = root.width.coerceAtLeast(1)
+                      val ah = root.height.coerceAtLeast(1)
+                      val tw = prefs.displayResolutionWidth
+                      val th = prefs.displayResolutionHeight
+                      val ratio = tw.toDouble() / th.toDouble()
+                      val availableRatio = aw.toDouble() / ah.toDouble()
+                      val fw: Int
+                      val fh: Int
+                      if (availableRatio > ratio) {
+                          fh = ah
+                          fw = (ah * ratio).roundToInt().coerceAtLeast(1)
+                      } else {
+                          fw = aw
+                          fh = (aw / ratio).roundToInt().coerceAtLeast(1)
+                      }
+                      surfaceView.layoutParams = FrameLayout.LayoutParams(fw, fh, Gravity.CENTER)
+                      surfaceView.holder.setFixedSize(tw, th)
+                  }
+              }
+
+              private fun smallButton"""
+          gs, end_count = re.subn(old_end_pattern, lambda _: new_end, gs)
+          if end_count != 1:
+              raise SystemExit(f"Display viewport fitting patch mismatch: {end_count}")
+          old_hud = 'append("  Internal Render: ${resW}×${resH}  •  Refresh: ${refreshHz().roundToInt()} Hz\\n")'
+          new_hud = 'append("  Surface Buffer: ${resW}×${resH}  •  Refresh: ${refreshHz().roundToInt()} Hz\\n")'
+          if gs.count(old_hud) != 1:
+              raise SystemExit("Surface buffer diagnostic anchor mismatch")
+          gs = gs.replace(old_hud, new_hud)
+          game.write_text(gs)
+
+          # Explicit contrast for all text and action buttons in the in-game quick graphics dialog.
+          quick = root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt"
+          qs = quick.read_text()
+          if "import android.graphics.Color" not in qs:
+              qs = qs.replace("import android.app.Activity", "import android.app.Activity\nimport android.graphics.Color")
+          if "import android.graphics.drawable.ColorDrawable" not in qs:
+              qs = qs.replace("import android.graphics.Color", "import android.graphics.Color\nimport android.graphics.drawable.ColorDrawable")
+          pairs = [
+              ('fun label(text: String) = TextView(activity).apply { this.text = text; textSize = 13f; setPadding(0, px(10), 0, 0) }',
+               'fun label(text: String) = TextView(activity).apply { this.text = text; textSize = 13f; setTextColor(Color.rgb(10, 27, 69)); setPadding(0, px(10), 0, 0) }'),
+              ('RadioButton(activity).apply { text = tier.name.lowercase().replaceFirstChar { it.uppercase() }; id = View.generateViewId() }',
+               'RadioButton(activity).apply { text = tier.name.lowercase().replaceFirstChar { it.uppercase() }; setTextColor(Color.rgb(10, 27, 69)); id = View.generateViewId() }'),
+              ('fun switch(text: String) = SwitchCompat(activity).apply { this.text = text; setPadding(0, px(6), 0, px(6)) }',
+               'fun switch(text: String) = SwitchCompat(activity).apply { this.text = text; setTextColor(Color.rgb(10, 27, 69)); setPadding(0, px(6), 0, px(6)) }')
+          ]
+          for old, new in pairs:
+              if qs.count(old) == 1: qs = qs.replace(old, new)
+          qs = qs.replace(
+              'setText(R.string.qg_note); textSize = 11f; alpha = 0.7f; setPadding(0, px(10), 0, 0)',
+              'setText(R.string.qg_note); textSize = 11f; setTextColor(Color.rgb(93, 107, 134)); alpha = 1f; setPadding(0, px(10), 0, 0)'
+          )
+          old_show = '        AlertDialog.Builder(activity)\n            .setTitle(R.string.qg_title)'
+          if qs.count(old_show) != 1: raise SystemExit("Quick Graphics dialog title anchor mismatch")
+          qs = qs.replace(old_show, '        val dialog = AlertDialog.Builder(activity)\n            .setTitle(R.string.qg_title)')
+          old_end = '            .setOnDismissListener { onClose() }\n            .show()'
+          new_end = '''            .setOnDismissListener { onClose() }
+            .create()
+                  dialog.setOnShowListener {
+            // Replace the stock light AlertDialog frame (title/footer) with the same
+            // dark navy surface as the graphics controls.
+            dialog.window?.setBackgroundDrawable(ColorDrawable(Color.rgb(15, 31, 55)))
+            dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(Color.rgb(245, 240, 220))
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.rgb(245, 195, 75))
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(245, 195, 75))
+                  }
+                  dialog.show()'''
+          if qs.count(old_end) != 1: raise SystemExit("Quick Graphics dialog button contrast anchor mismatch")
+          qs = qs.replace(old_end, new_end)
+          quick.write_text(qs)
+
+          # Allow 0 as custom-dimensions mode; 1-3 remain native multipliers.
+          prefs = root / "android/app/src/main/java/com/pes2017/recomp/Prefs.kt"
+          ps = prefs.read_text()
+          old_render_pref = """    var renderScale: Int
+                  get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(1, 3)
+                  set(value) = store.edit().putInt(KEY_RENDER_SCALE, value.coerceIn(1, 3)).apply()"""
+          new_render_pref = """    var renderScale: Int
+                  get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(0, 3)
+                  set(value) = store.edit().putInt(KEY_RENDER_SCALE, value.coerceIn(0, 3)).apply()"""
+          if ps.count(old_render_pref) == 1:
+              ps = ps.replace(old_render_pref, new_render_pref)
+              prefs.write_text(ps)
+          elif ps.count(new_render_pref) != 1:
+              raise SystemExit("Native render multiplier/custom preference patch guard failed")
+          settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
+          ss = settings.read_text()
+          if "bar(R.id.render_scale, R.id.render_scale_label, 2, prefs.renderScale - 1" not in ss:
+              raise SystemExit("Native 1x/2x/3x render selector is missing")
+          strings = root / "android/app/src/main/res/values/strings.xml"
+          rs = strings.read_text()
+          rs = rs.replace(
+              '<string name="render_scale">Render scale: %1$dx</string>',
+              '<string name="render_scale">Internal render multiplier: %1$dx</string>',
+          )
+          rs, hint_count = re.subn(
+              r'<string name="render_scale_hint">.*?</string>',
+              '<string name="render_scale_hint">Internal render multiplier is separate from output resolution. Higher multipliers use more GPU memory and may be capped by the device.</string>',
+              rs,
+              count=1,
+          )
+          if hint_count != 1:
+              raise SystemExit("Internal render hint resource anchor mismatch")
+          strings.write_text(rs)
+
+          # Default output resolution follows each phone's landscape display metrics.
+          prefs = root / "android/app/src/main/java/com/pes2017/recomp/Prefs.kt"
+          ps = prefs.read_text()
+          store_anchor = '''    private val store: SharedPreferences =
+                  context.applicationContext.getSharedPreferences("pes17", Context.MODE_PRIVATE)
+          '''
+          if "private val defaultDisplayWidth" not in ps:
+              if ps.count(store_anchor) != 1:
+                  raise SystemExit("Device display default insertion anchor mismatch")
+              ps = ps.replace(store_anchor, store_anchor + '''
+              private val defaultDisplayWidth = maxOf(
+                  context.resources.displayMetrics.widthPixels,
+                  context.resources.displayMetrics.heightPixels,
+              ).coerceIn(320, 7680)
+              private val defaultDisplayHeight = minOf(
+                  context.resources.displayMetrics.widthPixels,
+                  context.resources.displayMetrics.heightPixels,
+              ).coerceIn(240, 4320)
+          ''')
+          ps = ps.replace("store.getInt(KEY_DISPLAY_WIDTH, 2712)", "store.getInt(KEY_DISPLAY_WIDTH, defaultDisplayWidth)")
+          ps = ps.replace("store.getInt(KEY_DISPLAY_HEIGHT, 1220)", "store.getInt(KEY_DISPLAY_HEIGHT, defaultDisplayHeight)")
+          if "KEY_DISPLAY_WIDTH, defaultDisplayWidth" not in ps or "KEY_DISPLAY_HEIGHT, defaultDisplayHeight" not in ps:
+              raise SystemExit("Adaptive output resolution default verification failed")
+          prefs.write_text(ps)
+
+          # Match v1.0.3 render semantics: PES17_SCALE is the true internal
+          # 1x-4x multiplier; PES17_SCENE_SCALE remains an independent 50%-100%
+          # scene-quality control. Output surface size stays a separate setting.
+          game = root / "android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
+          gs = game.read_text()
+          old_global = """        if (prefs.renderScale in 1..3) {
+                      NativeBridge.nativeSetOption("PES17_SCALE", prefs.renderScale.toString())
+                  }"""
+          new_global = """        if (prefs.renderScale in 1..3) {
+                      NativeBridge.nativeSetOption("PES17_SCALE", prefs.renderScale.toString())
+                  }"""
+          if gs.count(old_global) != 1:
+              raise SystemExit("Internal render native multiplier anchor mismatch")
+          gs = gs.replace(old_global, new_global)
+          old_scene = '        NativeBridge.nativeSetOption("PES17_SCENE_SCALE", String.format(Locale.US, "%.4f", prefs.sceneScalePercent / 100.0))'
+          if gs.count(old_scene) != 1:
+              raise SystemExit("Internal render scene-scale dispatch anchor mismatch")
+          game.write_text(gs)
+          
+          # Keep the Quick Graphics preset and match-quality slider consistent with custom resolution.
+          quick = root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt"
+          qs = quick.read_text()
+          old_preset_scale = "v.scene = p.sceneScalePercent; v.scale = 1; v.msaa = p.multisampling;"
+          new_preset_scale = "v.scene = p.sceneScalePercent; v.scale = i + 1; v.msaa = p.multisampling;"
+          if qs.count(old_preset_scale) != 1:
+              raise SystemExit("Quick Graphics preset multiplier patch guard failed")
+          qs = qs.replace(old_preset_scale, new_preset_scale)
+          if qs.count("scene.isEnabled = v.scale == 1") != 2:
+              raise SystemExit("Quick Graphics scene-quality gating is missing or duplicated")
+          old_live_scene = 'NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scene / 100f).toString())'
+          new_live_scene = 'NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scene / 100f).coerceIn(0.5f, 1.0f).toString())'
+          if qs.count(old_live_scene) == 1:
+              qs = qs.replace(old_live_scene, new_live_scene)
+          elif qs.count(new_live_scene) == 1:
+              pass  # Already patched by an earlier workflow stage.
+          elif qs.count(old_live_scene) == 0 and qs.count(new_live_scene) == 0:
+              pass  # Upstream QuickGraphics sends values through the relaunch intent;
+                    # the live scene-scale dispatch is inserted into the scale listener below.
+          else:
+              raise SystemExit("Quick Graphics scene-scale dispatch is duplicated")
+          # Match the scale listener structurally instead of relying on indentation.
+          scale_listener = qs.index("scale.setOnSeekBarChangeListener")
+          fps_listener = qs.index("fps.setOnSeekBarChangeListener", scale_listener)
+          scale_block = qs[scale_listener:fps_listener]
+          old_dispatch = "scaleText.text = activity.getString(R.string.qg_scale, v.scale)"
+          if scale_block.count(old_dispatch) != 1:
+              raise SystemExit("Quick Graphics scale listener dispatch anchor mismatch")
+          scale_block = scale_block.replace(
+              old_dispatch,
+              old_dispatch + '\n                NativeBridge.nativeSetOption("PES17_SCENE_SCALE", (v.scene / 100f).coerceIn(0.5f, 1.0f).toString())',
+          )
+          qs = qs[:scale_listener] + scale_block + qs[fps_listener:]
+          quick.write_text(qs)
+
+          # Update the output-resolution explanation to reflect the independent render control.
+          settings = root / "android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt"
+          ss = settings.read_text()
+          # Output-resolution text was updated earlier in this workflow; do not
+          # re-check the obsolete 16:9 wording after replacing it.
+          settings.write_text(ss)
+
+          # Verify the feature before compiling.
+          renderer = root / "runtime/gpu/vulkan/renderer.cpp"
+          checks = {
+              "Native render preset/custom preference": "get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(0, 3)" in prefs.read_text(),
+              "Native render multiplier selector": "bar(R.id.render_scale, R.id.render_scale_label, 2, prefs.renderScale - 1" in settings.read_text(),
+              "Output resolution remains independent": "prefs.displayResolutionWidth" in game.read_text() and "prefs.displayResolutionHeight" in game.read_text(),
+              "Runtime internal render multiplier dispatch": 'prefs.renderScale in 1..3' in game.read_text() and 'nativeSetOption("PES17_SCALE", prefs.renderScale.toString())' in game.read_text(),
+              "Renderer accepts native 1x-3x multiplier": 'env::Number("PES17_SCALE", 1), 1, 3' in renderer.read_text(),
+              "Renderer clamps multiplier to device image limit": "while (g.scale > 1 && 4096 * g.scale > properties.limits.maxImageDimension2D)" in renderer.read_text(),
+              "Quick Graphics scene quality is correctly gated to native 1x mode": quick.read_text().count("scene.isEnabled = v.scale == 1") == 2,
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("KOX independent internal render verification failed")
+
+          
+          # Verify all KOX patches are present before compiling.
+          checks = {
+              "Original Mali scaling preset restored": "heatScale = true, loadScale = false" in (root / "android/app/src/main/java/com/pes2017/recomp/DeviceProfile.kt").read_text(),
+              "12 GB texture range": "R.id.texture_label, 96," in settings.read_text() and ".coerceIn(1, 96)" in settings.read_text(),
+              "refresh rate preference": "var displayRefreshRate: Int" in prefs.read_text(),
+              "refresh rate selector": "Lock Display Refresh Rate" in settings.read_text(),
+              "runtime refresh rate": "prefs.displayRefreshRate" in game.read_text(),
+              "capture diagnostics migrated": "prefs.prefer60Hz" not in (root / "android/app/src/main/java/com/pes2017/recomp/CaptureSession.kt").read_text(),
+              "Frame Limit slider to 120 (1 FPS steps)": "bar(R.id.fps_limit, R.id.fps_limit_label, 90," in settings.read_text() and "{ getString(R.string.fps_limit, 30 + it) }" in settings.read_text(),
+              "Frame Limit preference range": ".coerceIn(30, 120)" in prefs.read_text(),
+              "Frame Limit native dispatch": ('else -> prefs.fpsLimit.toString()' in game.read_text()) or ('if (prefs.frameGeneration) "30" else prefs.fpsLimit.toString()' in game.read_text()),
+              "Quick Graphics text contrast": "setTextColor(Color.rgb(10, 27, 69))" in (root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt").read_text(),
+              "Quick Graphics 120 FPS range": "max = 18" in (root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt").read_text(),
+              "Internal and match render controls": "Internal render multiplier" in (root / "android/app/src/main/res/values/strings.xml").read_text() and "Match render quality" in (root / "android/app/src/main/res/values/strings.xml").read_text(),
+              "Display resolution preferences": "var displayResolutionWidth: Int" in prefs.read_text() and "var displayResolutionHeight: Int" in prefs.read_text(),
+              "Display resolution presets and custom fields": "Custom width (320–7680)" in settings.read_text() and "Custom height (240–4320)" in settings.read_text() and "w !in 320..7680 || h !in 240..4320" in settings.read_text(),
+              "Surface uses selected dimensions": "prefs.displayResolutionWidth" in game.read_text() and "prefs.displayResolutionHeight" in game.read_text(),
+              "Output resolution explanation": "Internal render multiplier is separate from output resolution." in (root / "android/app/src/main/res/values/strings.xml").read_text(),
+              "HUD reports surface buffer honestly": "Surface Buffer:" in game.read_text() and "Internal Render:" not in game.read_text(),
+              "Aspect ratio fit": "availableRatio > ratio" in game.read_text(),
+              "Quick Graphics dialog title and buttons contrast": "androidx.appcompat.R.id.alertTitle" in (root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt").read_text(),
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("KOX patch verification failed")
           PY
-
       - name: Install dedicated KOX LIVE SHADER pause panel
         working-directory: upstream
         shell: bash
