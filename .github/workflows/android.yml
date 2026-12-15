@@ -2133,20 +2133,19 @@ jobs:
           '''
           gs, inserted = re.subn(anchor_pattern, lambda m: m.group(0) + '\n' + addition, gs, count=1)
           if inserted != 1: raise SystemExit(f'FPS HUD insertion anchor mismatch: {inserted}')
-          gs = gs.replace('''                      .setView(checklist)''', '''                      .setView(ScrollView(this).apply {
+          gs, view_count = re.subn(r'\.setView\(checklist\)', '''.setView(ScrollView(this).apply {
                           isFillViewport = true
                           addView(checklist)
-                      })''', 1)
-          gs = gs.replace('''                      window.setLayout(
-                          minOf(pad(420), (resources.displayMetrics.widthPixels * 0.92f).roundToInt()),
-                          ViewGroup.LayoutParams.WRAP_CONTENT,
-                      )''', '''                      window.attributes = window.attributes.apply {
+                      })''', gs, count=1)
+          if view_count != 1: raise SystemExit(f'FPS HUD ScrollView target mismatch: {view_count}')
+          gs, window_count = re.subn(r'window\.setLayout\(\s*minOf\(pad\(420\), \(resources\.displayMetrics\.widthPixels \* 0\.92f\)\.roundToInt\(\)\),\s*ViewGroup\.LayoutParams\.WRAP_CONTENT,\s*\)', '''window.attributes = window.attributes.apply {
                           gravity = Gravity.START or Gravity.CENTER_VERTICAL
                       }
                       window.setLayout(
                           minOf(pad(340), (resources.displayMetrics.widthPixels * 0.84f).roundToInt()),
                           ViewGroup.LayoutParams.MATCH_PARENT,
-                      )''', 1)
+                      )''', gs, count=1)
+          if window_count != 1: raise SystemExit(f'FPS HUD window layout target mismatch: {window_count}')
           if 'ScrollView(this).apply {' not in gs or 'gravity = Gravity.START or Gravity.CENTER_VERTICAL' not in gs or 'NativeBridge.nativeSetOption("PES17_FPS_LIMIT"' not in gs:
               raise SystemExit('FPS HUD panel verification failed')
           game.write_text(gs, encoding='utf-8')
