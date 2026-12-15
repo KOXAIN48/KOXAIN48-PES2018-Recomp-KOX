@@ -337,5 +337,46 @@ for name, ok in checks.items():
 if not all(checks.values()):
     raise SystemExit("Winlator-style KOX HUD implementation verification failed")
 
+
+# Add the live FPS limiter to the HUD checklist using the actual dialog anchor.
+# The upstream-generated HUD panel has changed formatting across patch revisions;
+# anchor on the dialog's checklist binding rather than the appearanceButton layout.
+fps_block = r"""
+                  val fpsLockLabel = TextView(this).apply {
+                      text = "FPS LOCK: ${prefs.fpsLimit.coerceIn(30, 120)}"
+                      setTextColor(Color.WHITE)
+                      textSize = 14f
+                      setPadding(0, pad(14), 0, pad(4))
+                  }
+                  checklist.addView(fpsLockLabel)
+                  checklist.addView(SeekBar(this).apply {
+                      max = 90
+                      progress = prefs.fpsLimit.coerceIn(30, 120) - 30
+                      setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                          override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                              if (!fromUser) return
+                              val limit = value + 30
+                              fpsLockLabel.text = "FPS LOCK: $limit"
+                              prefs.fpsLimit = limit
+                              runCatching { NativeBridge.nativeSetOption("PES17_FPS_LIMIT", limit.toString()) }
+                          }
+                          override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                          override fun onStopTrackingTouch(bar: SeekBar) = Unit
+                      })
+                  })
+"""
+if "FPS LOCK:" not in s:
+    candidates = [".setView(checklist)", ".setView(android.widget.ScrollView(this).apply"]
+    anchor = next((a for a in candidates if s.count(a) == 1), None)
+    if anchor is None:
+        raise SystemExit("HUD dialog checklist binding anchor mismatch; found neither unique checklist view binding")
+    pos = s.index(anchor)
+    line_start = s.rfind("\\n", 0, pos) + 1
+    indent = s[line_start:pos]
+    block = "\\n".join(indent + line if line else "" for line in fps_block.strip("\\n").splitlines()) + "\\n"
+    s = s[:line_start] + block + s[line_start:]
+if "FPS LOCK:" not in s or 'NativeBridge.nativeSetOption("PES17_FPS_LIMIT", limit.toString())' not in s:
+    raise SystemExit("HUD live FPS lock insertion verification failed")
+
 game.write_text(s, encoding="utf-8")
 print("Winlator Modern HUD interaction, metrics palette, scale/alpha and KOX panel customization applied.")
