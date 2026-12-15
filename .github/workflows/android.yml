@@ -25,7 +25,7 @@ jobs:
           path: upstream
           persist-credentials: false
 
-      - name: Replace upstream patch installer with KOX JP-style CPK library
+      - name: Restore default upstream PES2018 patch installer
         run: |
           python3 ui/apply_kox_jp_patch_library.py
 
