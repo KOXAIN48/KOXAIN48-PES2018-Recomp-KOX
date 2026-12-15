@@ -2033,14 +2033,9 @@ jobs:
           )
           strings.write_text(st, encoding="utf-8")
 
-          # Settings and gameplay Pause use the same persisted SAF tree URI.
-          settings = Path("android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt")
-          kt = settings.read_text(encoding="utf-8")
-          if 'getSharedPreferences("kox_live_shader", MODE_PRIVATE)' not in kt:
-              raise SystemExit("Settings SHADER page is not using shared kox_live_shader preferences")
-          if 'putString("folder_uri", uri.toString())' not in kt:
-              raise SystemExit("Settings folder picker does not persist the selected tree URI")
-
+          # The dedicated Pause SHADER panel owns the SAF folder URI.
+          # Upstream SettingsActivity has no KOX shader-page implementation;
+          # verify persistence in KoxShaderPanel.handleFolderResult instead.
           panel = Path("android/app/src/main/java/com/pes2017/recomp/KoxShaderPanel.kt")
           ps = panel.read_text(encoding="utf-8")
           required = (
@@ -2049,7 +2044,8 @@ jobs:
               'DocumentsContract.getTreeDocumentId(tree)',
               'DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)',
               'selected_file_uri',
-              'putString("folder_uri", uri.toString())'
+              'putString("folder_uri", uri.toString())',
+              'fun handleFolderResult(activity: Activity, resultCode: Int, data: Intent?)'
           )
           missing = [token for token in required if token not in ps]
           if missing:
