@@ -70,6 +70,7 @@ new_helpers = """    inline int32_t HostCoordX(int32_t guest, float scale = 1.0f
         return { HostCoordX(x, scale), HostCoordY(y, scale), z };
     }"""
 s = replace_once(s, old_helpers, new_helpers, "anisotropic coordinate helpers")
+s = replace_once(s, "float scaledFactors[2]{}; // 1/(copy scale), 1/(target scale)", "float scaledFactors[4]{}; // copy X/Y, target X/Y reciprocal scales", "anisotropic shader push state")
 p.write_text(s, encoding="utf-8")
 
 p, s = read("runtime/gpu/vulkan/renderer.cpp")
@@ -145,7 +146,9 @@ s = replace_once(s,
 s = replace_once(s, "HostOf(clipWidth, g.currentScale)", "HostWidth(clipWidth, g.currentScale)", "draw scissor max width")
 s = replace_once(s, "HostOf(clipHeight, g.currentScale)", "HostHeight(clipHeight, g.currentScale)", "draw scissor max height")
 s = replace_once(s, "const float factors[2] = { 1.0f / (float(g.scale) * (g.sceneScale)), 1.0f / hostScale };",
-    "const float factors[2] = { 1.0f / (g.scaleX * g.sceneScale), 1.0f / hostScaleY };", "shader scale factors")
+    "const float factors[4] = { 1.0f / (g.scaleX * g.sceneScale), 1.0f / (g.scaleY * g.sceneScale), 1.0f / hostScaleX, 1.0f / hostScaleY };", "shader scale factors")
+s = replace_once(s, "float scaledFactors[2]{};", "float scaledFactors[4]{};", "draw op scaled factors")
+s = replace_once(s, "uint32_t words[3] = { scaled, 0, 0 };\n                std::memcpy(&words[1], scaledFactors, sizeof scaledFactors);", "uint32_t words[5] = { scaled, 0, 0, 0, 0 };\n                std::memcpy(&words[1], scaledFactors, sizeof scaledFactors);", "scaled push constant payload")
 s = replace_once(s, "scale * (1.0f / 16.0f) * float(g.scale) * g.currentScale,",
     "scale * (1.0f / 16.0f) * std::sqrt(g.scaleX * g.scaleY) * g.currentScale,", "depth bias scale")
 p.write_text(s, encoding="utf-8")
@@ -257,6 +260,67 @@ new = """        val renderDimensions = if (prefs.customRenderEnabled) {
 if old in s: s = s.replace(old, new, 1)
 elif 'NativeBridge.nativeSetOption("PES17_RENDER_WIDTH"' not in s:
     raise SystemExit("GameActivity render option anchor mismatch")
+p.write_text(s, encoding="utf-8")
+
+
+# Expand the scaled-texture push constants to carry independent copy/target X/Y factors.
+p, s = read("runtime/gpu/vulkan/bindings.h")
+s = replace_once(s, "constexpr uint32_t kScaledPushOffset = 32, kScaledPushBytes = 12;",
+                 "constexpr uint32_t kScaledPushOffset = 32, kScaledPushBytes = 20;",
+                 "scaled push constant range")
+p.write_text(s, encoding="utf-8")
+
+p, s = read("runtime/gpu/vulkan/shader_translator.cpp")
+s = replace_once(s,
+    "        operands.push_back(m_uint);\n        operands.push_back(m_float);\n        operands.push_back(m_float);",
+    "        operands.push_back(m_uint);\n        operands.push_back(m_float);\n        operands.push_back(m_float);\n        operands.push_back(m_float);\n        operands.push_back(m_float);",
+    "scaled push constant members")
+s = replace_once(s,
+    "            for (uint32_t k = 0; k < 3; k++)",
+    "            for (uint32_t k = 0; k < 5; k++)",
+    "scaled push constant offsets")
+old_guest = """        Id copyFactor = Emit(Op::Load, m_float,
+                             { Emit(Op::AccessChain, m_module.Pointer(StorageClass::PushConstant, m_float),
+                                    { m_pushBlock, m_module.ConstantU(m_scaledMember + 1) }) });
+        Id factor = Emit(Op::Select, m_float,
+                         { scaled, copyFactor, m_module.ConstantF(1.0f) });
+        return Emit(Op::VectorTimesScalar,
+                    components == 3 ? m_module.Float3() : m_module.Float2(), { size, factor });"""
+new_guest = """        Id copyFactorX = Emit(Op::Load, m_float,
+                              { Emit(Op::AccessChain, m_module.Pointer(StorageClass::PushConstant, m_float),
+                                     { m_pushBlock, m_module.ConstantU(m_scaledMember + 1) }) });
+        Id copyFactorY = Emit(Op::Load, m_float,
+                              { Emit(Op::AccessChain, m_module.Pointer(StorageClass::PushConstant, m_float),
+                                     { m_pushBlock, m_module.ConstantU(m_scaledMember + 2) }) });
+        Id factorX = Emit(Op::Select, m_float, { scaled, copyFactorX, m_module.ConstantF(1.0f) });
+        Id factorY = Emit(Op::Select, m_float, { scaled, copyFactorY, m_module.ConstantF(1.0f) });
+        if (components == 3)
+        {
+            Id factor = Emit(Op::CompositeConstruct, m_module.Float3(),
+                             { factorX, factorY, m_module.ConstantF(1.0f) });
+            return Emit(Op::FMul, m_module.Float3(), { size, factor });
+        }
+        Id factor = Emit(Op::CompositeConstruct, m_module.Float2(), { factorX, factorY });
+        return Emit(Op::FMul, m_module.Float2(), { size, factor });"""
+s = replace_once(s, old_guest, new_guest, "anisotropic GuestSize shader transform")
+old_alpha = """            Id toGuest = Emit(Op::Load, m_float,
+                              { Emit(Op::AccessChain, m_module.Pointer(StorageClass::PushConstant, m_float),
+                                     { m_alphaTest, m_module.ConstantU(m_scaledMember + 2) }) });
+            Id generated = Emit(Op::CompositeConstruct, m_float4,
+                                { Emit(Op::FMul, m_float, { Emit(Op::CompositeExtract, m_float, { coord, 0 }), toGuest }),
+                                  Emit(Op::FMul, m_float, { Emit(Op::CompositeExtract, m_float, { coord, 1 }), toGuest }),
+                                  zero, zero });"""
+new_alpha = """            Id toGuestX = Emit(Op::Load, m_float,
+                                { Emit(Op::AccessChain, m_module.Pointer(StorageClass::PushConstant, m_float),
+                                       { m_alphaTest, m_module.ConstantU(m_scaledMember + 3) }) });
+            Id toGuestY = Emit(Op::Load, m_float,
+                                { Emit(Op::AccessChain, m_module.Pointer(StorageClass::PushConstant, m_float),
+                                       { m_alphaTest, m_module.ConstantU(m_scaledMember + 4) }) });
+            Id generated = Emit(Op::CompositeConstruct, m_float4,
+                                { Emit(Op::FMul, m_float, { Emit(Op::CompositeExtract, m_float, { coord, 0 }), toGuestX }),
+                                  Emit(Op::FMul, m_float, { Emit(Op::CompositeExtract, m_float, { coord, 1 }), toGuestY }),
+                                  zero, zero });"""
+s = replace_once(s, old_alpha, new_alpha, "anisotropic alpha-test coordinate transform")
 p.write_text(s, encoding="utf-8")
 
 print("Patched Vulkan anisotropic targets, resolves, viewport/scissor, shader factors, query area, preset and custom X/Y controls.")
