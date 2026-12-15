@@ -2026,6 +2026,9 @@ jobs:
           )
           layout.write_text(xml, encoding="utf-8")
 
+          settings = Path("android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt")
+          kt = settings.read_text(encoding="utf-8")
+
           strings = Path("android/app/src/main/res/values/strings.xml")
           st = strings.read_text(encoding="utf-8")
           st = re.sub(
