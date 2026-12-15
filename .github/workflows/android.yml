@@ -136,7 +136,7 @@ jobs:
 
           frame_rate = root / "runtime/frame_rate.h"
           fr = frame_rate.read_text(encoding="utf-8")
-          old_limit = 'static const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES17_FPS_LIMIT", kConsole), 1000));'
+          old_limit = 'const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES17_FPS_LIMIT", kConsole), 1000));'
           new_limit = 'static const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES_FPS_LIMIT", env::Number("PES17_FPS_LIMIT", kConsole)), 1000));'
           if old_limit in fr:
               fr = fr.replace(old_limit, new_limit)
@@ -180,6 +180,7 @@ jobs:
               "VSync persisted and wired": "vsync_enabled" in ps and 'PES_VSYNC' in gs and 'android:id="@+id/vsync_enabled"' in xml,
               "VSync present modes": "VK_PRESENT_MODE_MAILBOX_KHR" in p and "VK_PRESENT_MODE_IMMEDIATE_KHR" in p,
               "FPS env alias": 'env::Number("PES_FPS_LIMIT"' in fr,
+              "FPS limit is read live, not cached statically": "static const uint32_t limit =" not in fr and 'const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES_FPS_LIMIT"' in fr,
           }
           for name, ok in checks.items():
               print(f"{name}: {'OK' if ok else 'MISSING'}")
