@@ -2209,7 +2209,7 @@ jobs:
               if "window.setGravity(android.view.Gravity.START" not in g:
                   raise SystemExit("FPS HUD window sizing call not found")
           elif "window.setGravity(android.view.Gravity.START" not in g:
-              match = re.search(r'window\\.setLayout\\(\\s*.*?\\n\\s*\\)', g[window_pos:], re.S)
+              match = re.search(r'window\.setLayout\(\s*.*?\n\s*\)', g[window_pos:], re.S)
               if not match:
                   raise SystemExit("FPS HUD window.setLayout block could not be parsed")
               start = window_pos + match.start()
@@ -2218,7 +2218,7 @@ jobs:
                           minOf(pad(330), (resources.displayMetrics.widthPixels * 0.88f).roundToInt()),
                           (resources.displayMetrics.heightPixels * 0.88f).roundToInt(),
                       )"""
-              g = g[:start] + "window.setGravity(android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL)\\n            " + new_layout + g[end:]
+              g = g[:start] + "window.setGravity(android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL)\n            " + new_layout + g[end:]
 
 
           if "FPS LOCK:" not in g or 'NativeBridge.nativeSetOption("PES17_FPS_LIMIT", limit.toString())' not in g:
