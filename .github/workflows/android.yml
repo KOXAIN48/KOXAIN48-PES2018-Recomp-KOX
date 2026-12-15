@@ -2201,20 +2201,25 @@ jobs:
           elif ".setView(android.widget.ScrollView(this)" not in g:
               raise SystemExit("FPS HUD scroll container anchor mismatch")
 
-          old_window = '''                      window.setLayout(
-                          minOf(pad(420), (resources.displayMetrics.widthPixels * 0.92f).roundToInt()),
-                          ViewGroup.LayoutParams.WRAP_CONTENT,
-                      )'''
-          new_window = '''                      // Compact, left-anchored panel; long metric lists and FPS lock scroll vertically.
-                      window.setGravity(android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL)
-                      window.setLayout(
+          # Replace the HUD dialog sizing structurally; upstream indentation can vary.
+          import re
+          panel_pos = g.find('.setTitle(R.string.hud_menu)')
+          window_pos = g.find('window.setLayout(', panel_pos)
+          if panel_pos < 0 or window_pos < 0:
+              if "window.setGravity(android.view.Gravity.START" not in g:
+                  raise SystemExit("FPS HUD window sizing call not found")
+          elif "window.setGravity(android.view.Gravity.START" not in g:
+              match = re.search(r'window\\.setLayout\\(\\s*.*?\\n\\s*\\)', g[window_pos:], re.S)
+              if not match:
+                  raise SystemExit("FPS HUD window.setLayout block could not be parsed")
+              start = window_pos + match.start()
+              end = window_pos + match.end()
+              new_layout = """window.setLayout(
                           minOf(pad(330), (resources.displayMetrics.widthPixels * 0.88f).roundToInt()),
                           (resources.displayMetrics.heightPixels * 0.88f).roundToInt(),
-                      )'''
-          if old_window in g:
-              g = g.replace(old_window, new_window, 1)
-          elif "window.setGravity(android.view.Gravity.START" not in g:
-              raise SystemExit("FPS HUD left panel sizing anchor mismatch")
+                      )"""
+              g = g[:start] + "window.setGravity(android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL)\\n            " + new_layout + g[end:]
+
 
           if "FPS LOCK:" not in g or 'NativeBridge.nativeSetOption("PES17_FPS_LIMIT", limit.toString())' not in g:
               raise SystemExit("Live FPS lock control verification failed")
