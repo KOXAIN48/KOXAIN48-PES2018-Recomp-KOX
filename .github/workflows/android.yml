@@ -136,8 +136,8 @@ jobs:
 
           frame_rate = root / "runtime/frame_rate.h"
           fr = frame_rate.read_text(encoding="utf-8")
-          old_limit = 'const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES17_FPS_LIMIT", kConsole), 1000));'
-          new_limit = 'static const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES_FPS_LIMIT", env::Number("PES17_FPS_LIMIT", kConsole)), 1000));'
+          old_limit = 'static const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES17_FPS_LIMIT", kConsole), 1000));'
+          new_limit = 'const uint32_t limit = uint32_t(std::min<uint64_t>(env::Number("PES_FPS_LIMIT", env::Number("PES17_FPS_LIMIT", kConsole)), 1000));'
           if old_limit in fr:
               fr = fr.replace(old_limit, new_limit)
           elif new_limit not in fr:
