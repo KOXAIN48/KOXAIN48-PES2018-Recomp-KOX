@@ -2107,8 +2107,8 @@ jobs:
           layout.write_text(xml, encoding='utf-8')
           game = Path('android/app/src/main/java/com/pes2017/recomp/GameActivity.kt')
           gs = game.read_text(encoding='utf-8')
-          anchor_pattern = r'checklist\\.addView\\(appearanceButton,\\s*LinearLayout\\.LayoutParams\\(\\s*ViewGroup\\.LayoutParams\\.MATCH_PARENT,\\s*ViewGroup\\.LayoutParams\\.WRAP_CONTENT\\s*\\)\\s*\\)'
-          addition = anchor + '''                  val fpsLockLabel = TextView(this).apply {
+          anchor_pattern = r'checklist\.addView\(appearanceButton,\s*LinearLayout\.LayoutParams\(\s*ViewGroup\.LayoutParams\.MATCH_PARENT,\s*ViewGroup\.LayoutParams\.WRAP_CONTENT\s*\)\s*\)'
+          addition = '''\n                  val fpsLockLabel = TextView(this).apply {
                       text = "FPS LOCK: ${prefs.fpsLimit}"
                       setTextColor(Color.WHITE)
                       textSize = 14f
@@ -2131,7 +2131,7 @@ jobs:
                       })
                   })
           '''
-          gs, inserted = re.subn(anchor_pattern, lambda m: m.group(0) + '\\n' + addition[len(anchor):], gs, count=1)
+          gs, inserted = re.subn(anchor_pattern, lambda m: m.group(0) + '\n' + addition, gs, count=1)
           if inserted != 1: raise SystemExit(f'FPS HUD insertion anchor mismatch: {inserted}')
           gs = gs.replace('''                      .setView(checklist)''', '''                      .setView(ScrollView(this).apply {
                           isFillViewport = true
