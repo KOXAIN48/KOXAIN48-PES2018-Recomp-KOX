@@ -371,12 +371,28 @@ if "FPS LOCK:" not in s:
     if anchor is None:
         raise SystemExit("HUD dialog checklist binding anchor mismatch; found neither unique checklist view binding")
     pos = s.index(anchor)
-    line_start = s.rfind("\\n", 0, pos) + 1
+    line_start = s.rfind("\n", 0, pos) + 1
     indent = s[line_start:pos]
-    block = "\\n".join(indent + line if line else "" for line in fps_block.strip("\\n").splitlines()) + "\\n"
+    block = "\n".join(indent + line if line else "" for line in fps_block.strip("\n").splitlines()) + "\n"
     s = s[:line_start] + block + s[line_start:]
+
+# Always place the metric checklist in a bounded vertical scroll container.
+plain_view = ".setView(checklist)"
+scroll_view = """.setView(android.widget.ScrollView(this).apply {
+                          isFillViewport = true
+                          addView(checklist)
+                      })"""
+if plain_view in s:
+    if s.count(plain_view) != 1:
+        raise SystemExit("HUD dialog plain checklist binding is ambiguous")
+    s = s.replace(plain_view, scroll_view, 1)
+elif ".setView(android.widget.ScrollView(this)" not in s:
+    raise SystemExit("HUD dialog has no recognized checklist view binding")
+
 if "FPS LOCK:" not in s or 'NativeBridge.nativeSetOption("PES17_FPS_LIMIT", limit.toString())' not in s:
     raise SystemExit("HUD live FPS lock insertion verification failed")
+if ".setView(android.widget.ScrollView(this)" not in s:
+    raise SystemExit("HUD scroll container verification failed")
 
 game.write_text(s, encoding="utf-8")
 print("Winlator Modern HUD interaction, metrics palette, scale/alpha and KOX panel customization applied.")
