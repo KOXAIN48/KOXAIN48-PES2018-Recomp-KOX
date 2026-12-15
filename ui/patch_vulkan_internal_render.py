@@ -74,6 +74,7 @@ s = replace_once(s, "float scaledFactors[2]{}; // 1/(copy scale), 1/(target scal
 p.write_text(s, encoding="utf-8")
 
 p, s = read("runtime/gpu/vulkan/renderer.cpp")
+s = replace_once(s, "    g.scale = 1;\n    g.depthFormat = VK_FORMAT_UNDEFINED;", "    g.scale = 1;\n    g.scaleX = 1.0f;\n    g.scaleY = 1.0f;\n    g.depthFormat = VK_FORMAT_UNDEFINED;", "renderer scale reset")
 start = s.find("    // PES17_SCALE=2 or 3 draws everything")
 end = s.find("        // PES17_BALL_SCALE:", start)
 if start < 0 or end < 0: raise SystemExit("renderer.cpp internal scale block anchors not found")
