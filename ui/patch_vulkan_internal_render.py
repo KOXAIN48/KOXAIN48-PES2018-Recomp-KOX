@@ -160,8 +160,8 @@ p.write_text(s, encoding="utf-8")
 
 p, s = read("android/app/src/main/java/com/pes2017/recomp/Prefs.kt")
 anchor = """    var renderScale: Int
-        get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(1, 3)
-        set(value) = store.edit().putInt(KEY_RENDER_SCALE, value.coerceIn(1, 3)).apply()
+        get() = store.getInt(KEY_RENDER_SCALE, 1).coerceIn(0, 3)
+        set(value) = store.edit().putInt(KEY_RENDER_SCALE, value.coerceIn(0, 3)).apply()
 """
 addition = anchor + """
     var customRenderEnabled: Boolean
