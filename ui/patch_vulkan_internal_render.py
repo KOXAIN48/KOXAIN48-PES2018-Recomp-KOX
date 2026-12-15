@@ -95,8 +95,7 @@ new_block = """    // Internal render dimensions are independent on X and Y.
 """
 s = s[:start] + new_block + s[end:]
 s = s.replace("HostOf(1280, g.sceneScale), HostOf(720, g.sceneScale)", "HostWidth(1280, g.sceneScale), HostHeight(720, g.sceneScale)")
-s = replace_once(s, "        image.width = g.presentWidth / g.scale;     // MakeImage scales
-        image.height = g.presentHeight / g.scale;",
+s = replace_once(s, "        image.width = g.presentWidth / g.scale;     // MakeImage scales\n        image.height = g.presentHeight / g.scale;",
                  "        image.width = 1280; // MakeImage applies g.scaleX/g.scaleY\n        image.height = 720;", "present image dimensions")
 p.write_text(s, encoding="utf-8")
 
