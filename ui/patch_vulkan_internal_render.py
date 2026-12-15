@@ -120,6 +120,7 @@ if "HostOf(target.width" in s or "HostOf(target.height" in s: raise SystemExit("
 p.write_text(s, encoding="utf-8")
 
 p, s = read("runtime/gpu/vulkan/renderer_resolve.cpp")
+s = replace_once(s, "g.scale == 1 && into.scale == 1.0f", "(g.scaleX == 1.0f && g.scaleY == 1.0f) && into.scale == 1.0f", "unscaled resolve fast-path guard")
 for old, new in {
     "HostOf(width, scale)": "HostWidth(width, scale)",
     "HostOf(height, scale)": "HostHeight(height, scale)",
@@ -138,7 +139,7 @@ if "HostOf(width, s)" in s or "HostOf(height, s)" in s: raise SystemExit("render
 p.write_text(s, encoding="utf-8")
 
 p, s = read("runtime/gpu/vulkan/renderer_draw.cpp")
-s = s.replace("if (g.scale > 1 || newest->scale != 1.0f)", "if (g.scaleX > 1.0f || g.scaleY > 1.0f || newest->scale != 1.0f)")
+s = s.replace("if (g.scale > 1 || newest->scale != 1.0f)", "if (std::fabs(g.scaleX - 1.0f) > 0.0001f || std::fabs(g.scaleY - 1.0f) > 0.0001f || newest->scale != 1.0f)")
 s = s.replace("HostOf(depthTarget->width, depthTarget->scale)", "HostWidth(depthTarget->width, depthTarget->scale)")
 s = s.replace("HostOf(depthTarget->height, depthTarget->scale)", "HostHeight(depthTarget->height, depthTarget->scale)")
 s = replace_once(s,
