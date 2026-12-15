@@ -2116,7 +2116,7 @@ jobs:
               if gs.count(import_anchor) != 1:
                   raise SystemExit("GameActivity SeekBar import anchor missing or ambiguous")
               gs = gs.replace(import_anchor, import_anchor + "\n" + scroll_import, 1)
-          anchor_pattern = r'checklist\.addView\\(appearanceButton,\s*LinearLayout\.LayoutParams\(\s*ViewGroup\.LayoutParams\.MATCH_PARENT,\s*ViewGroup\.LayoutParams\.WRAP_CONTENT\s*\)\s*\)'
+          anchor_pattern = r'checklist\.addView\(appearanceButton,\s*LinearLayout\.LayoutParams\(\s*ViewGroup\.LayoutParams\.MATCH_PARENT,\s*ViewGroup\.LayoutParams\.WRAP_CONTENT\s*\)\s*\)'
           addition = '''\n                  val fpsLockLabel = TextView(this).apply {
                       text = "FPS LOCK: ${prefs.fpsLimit}"
                       setTextColor(Color.WHITE)
