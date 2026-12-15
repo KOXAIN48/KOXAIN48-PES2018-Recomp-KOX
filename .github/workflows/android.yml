@@ -189,12 +189,6 @@ jobs:
           print("VM GAMEDROID FPS/VSync controls ported; build 375 separately tests JP libmain105.so replacement.")
           PY
 
-      - name: Implement independent Vulkan internal render dimensions
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 ../ui/patch_vulkan_internal_render.py
-
       - name: Preflight embedded Python patch scripts
         shell: bash
         run: |
@@ -1555,6 +1549,12 @@ jobs:
           if not all(checks.values()):
               raise SystemExit("KOX patch verification failed")
           PY
+      - name: Implement independent Vulkan internal render dimensions
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 ../ui/patch_vulkan_internal_render.py
+
       - name: Install dedicated KOX LIVE SHADER pause panel
         working-directory: upstream
         shell: bash
