@@ -139,7 +139,7 @@ for old, new in {
 # Preserve PES kit/name/number resolve write-back at anisotropic internal resolutions.
 # Copy the physically scaled image, then sample it back into guest-resolution memory.
 s = replace_once(s,
-    "g.scale == 1 && into.scale == 1.0f",
+    "(g.scaleX == 1.0f && g.scaleY == 1.0f) && into.scale == 1.0f",
     "g.scale == 1 && into.scale == 1.0f",
     "retain guest-memory resolve write-back")
 s = replace_once(s,
