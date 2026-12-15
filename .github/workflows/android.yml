@@ -160,7 +160,7 @@ jobs:
               if fr.count(marker) != 1: raise SystemExit("frame_rate.h SetLimit insertion guard failed")
               fr = fr.replace(marker, setter + marker, 1)
           if "#include <atomic>" not in fr:
-              fr = fr.replace("#include <algorithm>", "#include <algorithm>\\n#include <atomic>", 1)
+              fr = fr.replace("#include <algorithm>", "#include <algorithm>\n#include <atomic>", 1)
           frame_rate.write_text(fr, encoding="utf-8")
 
           jni = root / "runtime/android/jni.cpp"
@@ -168,7 +168,7 @@ jobs:
           include = '#include "../env.h"'
           if '#include "../frame_rate.h"' not in js:
               if js.count(include) != 1: raise SystemExit("jni.cpp frame-rate include guard failed")
-              js = js.replace(include, include + '\\n#include "../frame_rate.h"', 1)
+              js = js.replace(include, include + '\n#include "../frame_rate.h"', 1)
           option_anchor = '''    if (text.empty()) unsetenv(name.c_str());
     else setenv(name.c_str(), text.c_str(), 1);
 '''
