@@ -1888,7 +1888,6 @@ jobs:
           PY
 
       - name: Move FPS lock into left scrollable FPS HUD panel
-      - name: Move FPS lock into left scrollable FPS HUD panel
         working-directory: upstream
         shell: bash
         run: |
