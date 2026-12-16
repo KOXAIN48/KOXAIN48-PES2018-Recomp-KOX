@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - experiment-skip-replay-fps375
+      - kox-live-shader-runtime-472
 
 permissions:
   contents: read
@@ -2233,22 +2234,22 @@ jobs:
                   raise SystemExit("KOX shader presenter include anchor mismatch")
               ps = ps.replace(include_anchor, include_anchor + '\n#include "post_shader.h"', 1)
           draw_anchor = '''        const VkImage upscaled = vk::upscale::Enabled()
-              ? vk::upscale::Record(g.device, g.physical, frame.commands, g.frameIndex, picture,
-                                    width, height, pictureWidth, pictureHeight)
-              : VK_NULL_HANDLE;'''
+            ? vk::upscale::Record(g.device, g.physical, frame.commands, g.frameIndex, picture,
+                                  width, height, pictureWidth, pictureHeight)
+            : VK_NULL_HANDLE;'''
           draw_patch = '''        const VkImage processed = vk::post_shader::Record(
-              g.device, g.physical, frame.commands, g.frameIndex, picture, width, height);
-          if (processed) picture = processed;
-          ''' + draw_anchor
+            g.device, g.physical, frame.commands, g.frameIndex, picture, width, height);
+        if (processed) picture = processed;
+        ''' + draw_anchor
           if "vk::post_shader::Record(" not in ps:
               if ps.count(draw_anchor) != 1:
                   raise SystemExit("KOX shader presenter draw anchor mismatch")
               ps = ps.replace(draw_anchor, draw_patch, 1)
           teardown_anchor = '''            vk::upscale::Destroy(g.device);
-              vk::framegen::Destroy(g.device);'''
+            vk::framegen::Destroy(g.device);'''
           teardown_patch = '''            vk::upscale::Destroy(g.device);
-              vk::post_shader::Destroy(g.device);
-              vk::framegen::Destroy(g.device);'''
+            vk::post_shader::Destroy(g.device);
+            vk::framegen::Destroy(g.device);'''
           if "vk::post_shader::Destroy(g.device)" not in ps:
               if ps.count(teardown_anchor) != 1:
                   raise SystemExit("KOX shader presenter teardown anchor mismatch")
