@@ -83,10 +83,11 @@ new_block = """    // Internal render dimensions are independent on X and Y.
         const uint32_t legacy = uint32_t(std::clamp<uint64_t>(env::Number("PES17_SCALE", 1), 1, 3));
         const uint32_t askedWidth = uint32_t(std::clamp<uint64_t>(env::Number("PES17_RENDER_WIDTH", 1280u * legacy), 320, 8192));
         const uint32_t askedHeight = uint32_t(std::clamp<uint64_t>(env::Number("PES17_RENDER_HEIGHT", 720u * legacy), 180, 8192));
-        const double maxScale = std::max(1.0, double(properties.limits.maxImageDimension2D) / 4096.0);
+        const double maxScaleX = std::max(1.0, double(properties.limits.maxImageDimension2D) / 1280.0);
+        const double maxScaleY = std::max(1.0, double(properties.limits.maxImageDimension2D) / 720.0);
         g.scale = 1;
-        g.scaleX = float(std::min(double(askedWidth) / 1280.0, maxScale));
-        g.scaleY = float(std::min(double(askedHeight) / 720.0, maxScale));
+        g.scaleX = float(std::min(double(askedWidth) / 1280.0, maxScaleX));
+        g.scaleY = float(std::min(double(askedHeight) / 720.0, maxScaleY));
         g.presentWidth = uint32_t(std::lround(1280.0 * g.scaleX));
         g.presentHeight = uint32_t(std::lround(720.0 * g.scaleY));
         if (g.presentWidth != askedWidth || g.presentHeight != askedHeight)
@@ -353,4 +354,6 @@ new_alpha = """            Id toGuestX = Emit(Op::Load, m_float,
 s = replace_once(s, old_alpha, new_alpha, "anisotropic alpha-test coordinate transform")
 p.write_text(s, encoding="utf-8")
 
+if "/ 1280.0" not in s or "/ 720.0" not in s or "maxScaleX" not in s or "maxScaleY" not in s:
+    raise SystemExit("Independent Vulkan X/Y device-limit verification failed")
 print("Patched Vulkan anisotropic targets, resolves, viewport/scissor, shader factors, query area, preset and custom X/Y controls.")
