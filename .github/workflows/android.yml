@@ -2209,6 +2209,117 @@ jobs:
           print("Removed top-right hamburger button; pause menu remains accessible via Back.")
           PY
 
+      - name: Install executable KOX LIVE SHADER Vulkan runtime
+        working-directory: upstream
+        shell: bash
+        run: |
+          mkdir -p runtime/gpu/vulkan
+          cp ../kox-live-shader/post_shader.cpp runtime/gpu/vulkan/post_shader.cpp
+          cp ../kox-live-shader/post_shader.h runtime/gpu/vulkan/post_shader.h
+          mkdir -p android/app/src/main/java/com/pes2017/recomp
+          cp ../kox-live-shader/KoxLiveShader.kt android/app/src/main/java/com/pes2017/recomp/KoxLiveShader.kt
+          mkdir -p android/app/src/main/assets/kox-shaders/NATURAL android/app/src/main/assets/kox-shaders/KOX_PC_HDR
+          cp ../kox-live-shader/examples/NATURAL/* android/app/src/main/assets/kox-shaders/NATURAL/
+          cp ../kox-live-shader/examples/KOX_PC_HDR/* android/app/src/main/assets/kox-shaders/KOX_PC_HDR/
+          python3 - <<'PY'
+          from pathlib import Path
+
+          # Wire the runtime into the actual Vulkan presentation path.
+          presenter = Path("runtime/gpu/vulkan/presenter.cpp")
+          ps = presenter.read_text(encoding="utf-8")
+          include_anchor = '#include "framegen.h"'
+          if '#include "post_shader.h"' not in ps:
+              if ps.count(include_anchor) != 1:
+                  raise SystemExit("KOX shader presenter include anchor mismatch")
+              ps = ps.replace(include_anchor, include_anchor + '\n#include "post_shader.h"', 1)
+          draw_anchor = '''        const VkImage upscaled = vk::upscale::Enabled()
+                      ? vk::upscale::Record(g.device, g.physical, frame.commands, g.frameIndex, picture,
+                                            width, height, pictureWidth, pictureHeight)
+                      : VK_NULL_HANDLE;'''
+          draw_patch = '''        const VkImage processed = vk::post_shader::Record(
+                      g.device, g.physical, frame.commands, g.frameIndex, picture, width, height);
+                  if (processed) picture = processed;
+          ''' + draw_anchor
+          if "vk::post_shader::Record(" not in ps:
+              if ps.count(draw_anchor) != 1:
+                  raise SystemExit("KOX shader presenter draw anchor mismatch")
+              ps = ps.replace(draw_anchor, draw_patch, 1)
+          teardown_anchor = '''            vk::upscale::Destroy(g.device);
+                      vk::framegen::Destroy(g.device);'''
+          teardown_patch = '''            vk::upscale::Destroy(g.device);
+                      vk::post_shader::Destroy(g.device);
+                      vk::framegen::Destroy(g.device);'''
+          if "vk::post_shader::Destroy(g.device)" not in ps:
+              if ps.count(teardown_anchor) != 1:
+                  raise SystemExit("KOX shader presenter teardown anchor mismatch")
+              ps = ps.replace(teardown_anchor, teardown_patch, 1)
+          presenter.write_text(ps, encoding="utf-8")
+
+          # Runtime GLSL compiler is built only into the Android APK.
+          cmake = Path("CMakeLists.txt")
+          source = cmake.read_text(encoding="utf-8")
+          target_anchor = 'if(ANDROID)\n    add_library(pes17 SHARED ${RUNTIME_SOURCES}'
+          dependency = '''if(ANDROID)
+              include(FetchContent)
+              set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+              set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+              set(BUILD_EXTERNAL OFF CACHE BOOL "" FORCE)
+              set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
+              set(GLSLANG_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+              set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
+              set(ENABLE_GLSLANG_JS OFF CACHE BOOL "" FORCE)
+              set(ENABLE_SPVREMAPPER OFF CACHE BOOL "" FORCE)
+              set(ENABLE_HLSL OFF CACHE BOOL "" FORCE)
+              set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
+              set(ENABLE_PCH OFF CACHE BOOL "" FORCE)
+              FetchContent_Declare(glslang
+                  GIT_REPOSITORY https://github.com/KhronosGroup/glslang.git
+                  GIT_TAG 15.1.0
+                  GIT_SHALLOW TRUE)
+              FetchContent_MakeAvailable(glslang)
+          endif()
+
+          '''
+          if "FetchContent_Declare(glslang" not in source:
+              if source.count(target_anchor) != 1:
+                  raise SystemExit("KOX shader CMake dependency anchor mismatch")
+              source = source.replace(target_anchor, dependency + target_anchor, 1)
+          link_anchor = 'target_link_libraries(pes17 PRIVATE ppc_recomp)'
+          link_block = link_anchor + '''
+          if(ANDROID)
+              target_link_libraries(pes17 PRIVATE
+                  glslang::glslang
+                  glslang::SPIRV
+                  glslang::glslang-default-resource-limits)
+          endif()'''
+          if "glslang::glslang-default-resource-limits" not in source:
+              if source.count(link_anchor) != 1:
+                  raise SystemExit("KOX shader glslang link anchor mismatch")
+              source = source.replace(link_anchor, link_block, 1)
+          cmake.write_text(source, encoding="utf-8")
+
+          # Use the real live controller instead of the old file-detection-only panel.
+          game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt")
+          gs = game.read_text(encoding="utf-8")
+          if "KoxLiveShader.show(this)" not in gs:
+              if gs.count("KoxShaderPanel.show(this)") != 1:
+                  raise SystemExit("KOX shader pause-menu route anchor mismatch")
+              gs = gs.replace("KoxShaderPanel.show(this)", "KoxLiveShader.show(this)", 1)
+          game.write_text(gs, encoding="utf-8")
+
+          checks = {
+              "Vulkan presenter executes shader chain": "vk::post_shader::Record(" in ps,
+              "Vulkan presenter releases shader resources": "vk::post_shader::Destroy(g.device)" in ps,
+              "Android runtime compiles GLSL to SPIR-V": "glslang::SPIRV" in source,
+              "Live shader panel is connected to pause menu": "KoxLiveShader.show(this)" in gs,
+              "Bundled Natural and HDR presets are packaged": Path("android/app/src/main/assets/kox-shaders/NATURAL/fragment.glsl").is_file() and Path("android/app/src/main/assets/kox-shaders/KOX_PC_HDR/fragment.glsl").is_file(),
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("KOX LIVE SHADER integration verification failed")
+          PY
+
       - name: Restore matching native ARM64 library
         id: native-cache
         uses: actions/cache/restore@v4
