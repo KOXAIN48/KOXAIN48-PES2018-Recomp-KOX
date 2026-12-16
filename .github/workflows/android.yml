@@ -1,7 +1,7 @@
 name: KOX PES2018 Android APK
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
   push:
     branches:
       - experiment-skip-replay-fps375
