@@ -174,7 +174,8 @@ jobs:
           elif 'PES_VSYNC: FIFO is the safe default.' not in p:
               raise SystemExit("Vulkan present mode source guard failed")
 
-          # Keep upstream FollowTheDisplay unchanged; FPS cap and Vulkan present-mode controls are the native pacing changes.\n          presenter.write_text(p, encoding="utf-8")
+          # Keep upstream FollowTheDisplay unchanged; FPS cap and Vulkan present-mode controls are the native pacing changes.
+          presenter.write_text(p, encoding="utf-8")
 
           # Validate the generated source modifications before compiling.
           checks = {
