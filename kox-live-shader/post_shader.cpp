@@ -1,6 +1,6 @@
 #include "post_shader.h"
 
-#ifndef PES17_HAVE_VULKAN
+#if !defined(PES17_HAVE_VULKAN) || !defined(PES17_ANDROID)
 VkImage vk::post_shader::Record(VkDevice, VkPhysicalDevice, VkCommandBuffer, uint32_t,
                                 VkImage, uint32_t, uint32_t) { return VK_NULL_HANDLE; }
 void vk::post_shader::Destroy(VkDevice) {}
