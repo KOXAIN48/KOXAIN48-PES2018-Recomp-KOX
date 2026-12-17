@@ -31,6 +31,12 @@ jobs:
         run: |
           python3 ui/apply_kox_jp_patch_library.py
 
+      - name: Install KOX CPK Patch Manager
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 "$GITHUB_WORKSPACE/ui/apply_kox_patch_manager.py"
+
       - name: Port VM GAMEDROID FPS pacing controls into KOX native renderer
         working-directory: upstream
         shell: bash
