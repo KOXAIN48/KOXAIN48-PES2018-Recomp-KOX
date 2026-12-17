@@ -62,74 +62,130 @@ class KoxPatchManagerActivity : AppCompatActivity() {
 
     private fun importDocument(uri: Uri) {
         val name = DocumentFile.fromSingleUri(this, uri)?.name ?: "import"
+        val skipped = mutableListOf<String>()
+        var imported = 0
         try {
             when {
                 name.endsWith(".cpk", true) -> {
-                    val out = File(stage, safeName(name))
-                    contentResolver.openInputStream(uri)?.use { input -> out.outputStream().use { input.copyTo(it) } } ?: error("Cannot read file")
-                    addStaged(out)
+                    val result = importCandidate(name) { out ->
+                        contentResolver.openInputStream(uri)?.use { input -> out.outputStream().use { input.copyTo(it) } }
+                            ?: error("Cannot read file")
+                    }
+                    if (result == null) imported++ else skipped += "$name: $result"
                 }
                 name.endsWith(".zip", true) -> {
-                    var count = 0
                     contentResolver.openInputStream(uri)?.use { input ->
                         ZipInputStream(input).use { zip ->
                             while (true) {
                                 val entry = zip.nextEntry ?: break
                                 if (!entry.isDirectory && entry.name.endsWith(".cpk", true)) {
-                                    val out = File(stage, safeName(entry.name.substringAfterLast('/')))
-                                    out.outputStream().use { zip.copyTo(it) }
-                                    addStaged(out); count++
+                                    val entryName = entry.name.substringAfterLast('/')
+                                    try {
+                                        val result = importCandidate(entryName) { out ->
+                                            out.outputStream().use { zip.copyTo(it) }
+                                        }
+                                        if (result == null) imported++ else skipped += "$entryName: $result"
+                                    } catch (t: Throwable) {
+                                        skipped += "$entryName: \${t.message ?: "invalid file"}"
+                                    }
                                 }
                                 zip.closeEntry()
                             }
                         }
                     } ?: error("Cannot read ZIP")
-                    require(count > 0) { "ZIP contains no CPK files" }
                 }
                 else -> error("Choose .CPK or .ZIP")
             }
-            render(); toast("Import validated")
-        } catch (t: Throwable) { toast("Import rejected: ${t.message}") }
+            render()
+            toast(importSummary(imported, skipped))
+        } catch (t: Throwable) {
+            toast("Import failed: \${t.message}")
+        }
     }
 
     private fun importTree(uri: Uri) {
         try {
             val root = DocumentFile.fromTreeUri(this, uri) ?: error("Cannot open folder")
-            var count = 0
+            var imported = 0
+            val skipped = mutableListOf<String>()
             fun walk(dir: DocumentFile) {
-                dir.listFiles().forEach { doc ->
-                    if (doc.isDirectory) walk(doc)
-                    else if (doc.name?.endsWith(".cpk", true) == true) {
-                        val out = File(stage, safeName(doc.name!!))
-                        contentResolver.openInputStream(doc.uri)?.use { input -> out.outputStream().use { input.copyTo(it) } }
-                            ?: error("Cannot read ${doc.name}")
-                        addStaged(out); count++
+                val children = try { dir.listFiles() } catch (t: Throwable) {
+                    skipped += "\${dir.name ?: "Folder"}: cannot list (\${t.message ?: "access denied"})"
+                    return
+                }
+                children.forEach { doc ->
+                    if (doc.isDirectory) {
+                        walk(doc)
+                    } else {
+                        val name = doc.name ?: return@forEach
+                        if (name.endsWith(".cpk", true)) {
+                            try {
+                                val result = importCandidate(name) { out ->
+                                    contentResolver.openInputStream(doc.uri)?.use { input -> out.outputStream().use { input.copyTo(it) } }
+                                        ?: error("Cannot read file")
+                                }
+                                if (result == null) imported++ else skipped += "$name: $result"
+                            } catch (t: Throwable) {
+                                skipped += "$name: \${t.message ?: "invalid file"}"
+                            }
+                        }
                     }
                 }
             }
-            walk(root); require(count > 0) { "No CPK files found" }
-            render(); toast("$count CPK imported")
-        } catch (t: Throwable) { toast("Folder import rejected: ${t.message}") }
+            walk(root)
+            render()
+            toast(importSummary(imported, skipped))
+        } catch (t: Throwable) {
+            toast("Folder import failed: \${t.message}")
+        }
     }
 
-    private fun addStaged(file: File) {
-        validateCpk(file)
-        val key = file.name.lowercase()
-        val old = staged[key]
-        if (old != null && sha256(old) != sha256(file)) {
-            file.delete()
-            error("Filename conflict: ${file.name}. Rename one CPK before importing.")
+    /** Stage into a unique temp file; never overwrite an existing staged CPK. */
+    private fun importCandidate(rawName: String, copy: (File) -> Unit): String? {
+        val name = try { safeName(rawName) } catch (t: Throwable) {
+            return t.message ?: "Unsafe filename"
         }
-        staged[key] = file
-        priorityOrder = null
+        stage.mkdirs()
+        val temp = File.createTempFile("kox_import_", ".tmp", stage)
+        try {
+            copy(temp)
+            validateCpk(temp)
+            val key = name.lowercase()
+            val old = staged[key] ?: File(stage, name).takeIf { it.isFile && it != temp }
+            if (old != null) {
+                return if (sha256(old) == sha256(temp)) "already imported (identical file)"
+                else "filename conflict; existing file preserved"
+            }
+            val destination = File(stage, name)
+            if (destination.exists()) return "filename already exists; existing file preserved"
+            check(temp.renameTo(destination)) { "Could not stage file" }
+            staged[key] = destination
+            priorityOrder = null
+            return null
+        } finally {
+            if (temp.exists()) temp.delete()
+        }
+    }
+
+    private fun importSummary(imported: Int, skipped: List<String>): String {
+        val details = skipped.take(3).joinToString("; ")
+        val extra = if (skipped.size > 3) " (+\${skipped.size - 3} more)" else ""
+        return buildString {
+            append("Imported: $imported CPK")
+            if (skipped.isNotEmpty()) {
+                append(" | Skipped: \${skipped.size}")
+                if (details.isNotBlank()) append(" — $details$extra")
+            }
+            if (imported == 0 && skipped.isEmpty()) append(" | No CPK files found")
+        }
     }
 
     private fun validateCpk(file: File) {
-        require(file.isFile && file.length() >= 16) { "CPK is empty or truncated: ${file.name}" }
+        require(file.isFile && file.length() >= 16) { "CPK is empty or truncated" }
         FileInputStream(file).use { input ->
             val head = ByteArray(4)
             require(input.read(head) == 4 && String(head, Charsets.US_ASCII) == "CPK ") {
-                "${file.name} is not a CriPak CPK"
+                "not a CriPak CPK (missing CPK signature)"
             }
         }
     }
@@ -137,7 +193,7 @@ class KoxPatchManagerActivity : AppCompatActivity() {
     private fun safeName(raw: String): String {
         val name = raw.substringAfterLast('/').substringAfterLast('\\').trim()
         require(name.matches(Regex("[A-Za-z0-9_. -]{1,120}")) && name.endsWith(".cpk", true)) {
-            "Unsafe CPK filename: $raw"
+            "unsafe CPK filename"
         }
         return name
     }
