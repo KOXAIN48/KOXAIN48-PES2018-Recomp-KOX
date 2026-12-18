@@ -75,6 +75,12 @@ jobs:
         shell: bash
         run: |
           python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 6
+
+      - name: Apply Winlator-style free-position FPS HUD
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 "$GITHUB_WORKSPACE/ui/apply_winlator_hud_overlay.py"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
