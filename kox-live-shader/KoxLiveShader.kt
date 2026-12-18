@@ -74,15 +74,15 @@ object KoxLiveShader {
 
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 8, 12, 8)
+            setPadding(8, 6, 8, 6)
             background = panelBackground(NAVY, 18f)
         }
         val header = TextView(activity).apply {
             text = "KOX LIVE SHADER  •  GESER UNTUK PINDAH"
-            textSize = 17f
+            textSize = 15f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(GOLD)
-            setPadding(10, 8, 10, 12)
+            setPadding(8, 6, 8, 8)
             readable(this, GOLD)
             background = GradientDrawable().apply {
                 cornerRadius = 12f
@@ -93,7 +93,7 @@ object KoxLiveShader {
         root.addView(header)
         val column = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(8, 4, 8, 4)
+            setPadding(6, 2, 6, 2)
             background = panelBackground(PANEL, 12f)
         }
         val scroll = ScrollView(activity).apply {
@@ -264,8 +264,8 @@ object KoxLiveShader {
             val display = activity.resources.displayMetrics
             val density = display.density
             // Match the compact left KOX slide-out menu instead of covering most of the game.
-            val width = (292f * density).roundToInt()
-            val height = WindowManager.LayoutParams.MATCH_PARENT
+            val width = (260f * density).roundToInt()
+            val height = (display.heightPixels * 0.78f).roundToInt()
             window.setLayout(width, height)
             window.setGravity(Gravity.START or Gravity.CENTER_VERTICAL)
             window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -297,10 +297,11 @@ object KoxLiveShader {
                             val params = window.attributes
                             val halfW = display.widthPixels / 2
                             val halfH = display.heightPixels / 2
+                            val halfWindowH = height / 2
                             params.x = (startX + (event.rawX - downX).roundToInt())
                                 .coerceIn(-halfW + width / 2, halfW - width / 2)
                             params.y = (startY + (event.rawY - downY).roundToInt())
-                                .coerceIn(-halfH + height / 2, halfH - height / 2)
+                                .coerceIn(-halfH + halfWindowH, halfH - halfWindowH)
                             window.attributes = params
                             return true
                         }
