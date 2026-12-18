@@ -409,7 +409,7 @@ if ".setView(android.widget.ScrollView(this)" not in s:
 # after the generated HUD code is inserted into GameActivity.
 keyboard_pattern = re.compile(
     r'    override fun onKeyboard\(title: String, description: String, initial: String, maxLength: Int\) \{.*?'
-    r'    \n    override fun onRumble\(',
+    r'\n    override fun onRumble\(',
     re.S,
 )
 keyboard_replacement = r'''    override fun onKeyboard(title: String, description: String, initial: String, maxLength: Int) {
