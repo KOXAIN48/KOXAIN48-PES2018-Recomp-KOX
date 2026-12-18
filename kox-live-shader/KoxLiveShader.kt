@@ -33,7 +33,7 @@ object KoxLiveShader {
 
     private const val TEXT = 0xFFF5F7FF.toInt()
     private const val MUTED = 0xFFCED5E4.toInt()
-    private const val BUTTON = 0xAA35383F.toInt()
+    private const val BUTTON = 0xCC142B4D.toInt()
     private const val ACCENT = 0xFFFFC400.toInt()
 
     private fun makeButton(activity: Activity, label: String): Button = Button(activity).apply {
@@ -42,7 +42,7 @@ object KoxLiveShader {
         background = GradientDrawable().apply {
             cornerRadius = 10f
             setColor(BUTTON)
-            setStroke(1, 0x55FFFFFF.toInt())
+            setStroke(1, 0xD6C39A54.toInt())
         }
         setPadding(14, 6, 14, 6)
     }
@@ -63,8 +63,13 @@ object KoxLiveShader {
 
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 8, 12, 8)
-            setBackgroundColor(Color.TRANSPARENT)
+            setPadding(12, 10, 12, 10)
+            background = GradientDrawable().apply {
+                cornerRadius = 22f * activity.resources.displayMetrics.density
+                setColor(0xD9162D50.toInt())
+                setStroke((1.2f * activity.resources.displayMetrics.density).roundToInt(), 0xD6C39A54.toInt())
+            }
+            elevation = 8f * activity.resources.displayMetrics.density
         }
         val header = TextView(activity).apply {
             text = "KOX LIVE SHADER  •  GESER UNTUK PINDAH"
@@ -117,6 +122,8 @@ object KoxLiveShader {
                 text = "Aktifkan shader"
                 setTextColor(TEXT)
                 isChecked = settings.enabled
+                thumbTintList = android.content.res.ColorStateList.valueOf(ACCENT)
+                trackTintList = android.content.res.ColorStateList.valueOf(0x887D704B.toInt())
                 setOnCheckedChangeListener { _, checked ->
                     settings.enabled = checked
                     save()
@@ -154,6 +161,7 @@ object KoxLiveShader {
                 val check = CheckBox(activity).apply {
                     text = if (selected) "${settings.chain.indexOf(shader.id) + 1}. ${shader.name}" else shader.name
                     setTextColor(TEXT)
+                    buttonTintList = android.content.res.ColorStateList.valueOf(ACCENT)
                     isChecked = selected
                     setOnCheckedChangeListener { _, checked ->
                         if (checked && !settings.chain.contains(shader.id)) settings.chain.add(shader.id)
@@ -254,7 +262,7 @@ object KoxLiveShader {
                 background = GradientDrawable().apply {
                     cornerRadius = 10f
                     setColor(0xAA182C56.toInt())
-                    setStroke(1, ACCENT)
+                    setStroke(1, 0xD6C39A54.toInt())
                 }
             }
 
