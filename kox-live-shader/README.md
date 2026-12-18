@@ -30,3 +30,8 @@ layout(push_constant) uniform KoxPush {
 Parameter lines use `Name=default,min,max,step`. Up to 16 parameters per effect and 8 effects per chain are supported. Changes are polled while a match is running.
 
 PPSSPP shader files are not binary/source-compatible by default; this runtime expects the GLSL 450 interface above.
+
+
+## DLS 5 Classic - KOX Edition
+
+`DLS5_CLASSIC` is an original lightweight color-grade preset inspired by the colorful classic Dream League Soccer presentation. It adds restrained pitch-green lift, richer color, warm highlights, and mild sharpening. It is copied into the APK's shader assets during the Android build; the existing NATURAL and KOX_PC_HDR presets remain unchanged. Select `DLS 5 Classic - KOX Edition` in KOX LIVE SHADER to enable it. The controls are adjustable in-game.
