@@ -292,7 +292,7 @@ object KoxLiveShader {
     }
 
 
-    private fun installBundledPresets(activity: Acti    private fun scan(root: File): List<Shader> {
+    private fun scan(root: File): List<Shader> {
         return root.listFiles()?.filter { it.isDirectory }?.mapNotNull { dir ->
             val ini = File(dir, "shader.ini")
             if (!ini.isFile) return@mapNotNull null
