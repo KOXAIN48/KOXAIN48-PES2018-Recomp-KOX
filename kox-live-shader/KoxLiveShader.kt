@@ -31,10 +31,22 @@ object KoxLiveShader {
         val values: MutableMap<String, MutableMap<String, Float>> = mutableMapOf(),
     )
 
-    private const val TEXT = 0xFFF5F7FF.toInt()
-    private const val MUTED = 0xFFCED5E4.toInt()
-    private const val BUTTON = 0xAA35383F.toInt()
-    private const val ACCENT = 0xFFFFC400.toInt()
+    // KOX Navy-Gold theme, matching ui/navy-gold resources.
+    private const val TEXT = 0xFFFFFFFF.toInt()
+    private const val MUTED = 0xFFA8B8D0.toInt()
+    private const val NAVY = 0xFF0A1428.toInt()
+    private const val PANEL = 0xE6111E36.toInt()
+    private const val GOLD = 0xFFF2C94C.toInt()
+    private const val GOLD_LINE = 0x997A6320.toInt()
+    private const val ACCENT = GOLD
+    private const val BUTTON = 0xE6223555.toInt()
+
+    private fun panelBackground(color: Int = PANEL, radius: Float = 14f): GradientDrawable =
+        GradientDrawable().apply {
+            cornerRadius = radius
+            setColor(color)
+            setStroke(1, 0x99D4AF37.toInt())
+        }
 
     private fun makeButton(activity: Activity, label: String): Button = Button(activity).apply {
         text = label
@@ -42,7 +54,7 @@ object KoxLiveShader {
         background = GradientDrawable().apply {
             cornerRadius = 10f
             setColor(BUTTON)
-            setStroke(1, 0x55FFFFFF.toInt())
+            setStroke(1, GOLD_LINE)
         }
         setPadding(14, 6, 14, 6)
     }
@@ -63,22 +75,29 @@ object KoxLiveShader {
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(12, 8, 12, 8)
-            setBackgroundColor(Color.TRANSPARENT)
+            background = panelBackground(NAVY, 18f)
         }
         val header = TextView(activity).apply {
             text = "KOX LIVE SHADER  •  GESER UNTUK PINDAH"
-            textSize = 18f
+            textSize = 17f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(GOLD)
             setPadding(10, 8, 10, 12)
-            readable(this)
+            readable(this, GOLD)
+            background = GradientDrawable().apply {
+                cornerRadius = 12f
+                setColor(0xCC111E36.toInt())
+                setStroke(1, GOLD_LINE)
+            }
         }
         root.addView(header)
         val column = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(8, 4, 8, 4)
-            setBackgroundColor(Color.TRANSPARENT)
+            background = panelBackground(PANEL, 12f)
         }
         val scroll = ScrollView(activity).apply {
+            setBackgroundColor(Color.TRANSPARENT)
             isFillViewport = false
             addView(column)
         }
@@ -114,7 +133,8 @@ object KoxLiveShader {
             column.removeAllViews()
             val enabled = SwitchCompat(activity).apply {
                 text = "Aktifkan shader"
-                setTextColor(TEXT)
+                setTextColor(GOLD)
+                buttonTintList = android.content.res.ColorStateList.valueOf(GOLD)
                 isChecked = settings.enabled
                 setOnCheckedChangeListener { _, checked ->
                     settings.enabled = checked
@@ -153,6 +173,7 @@ object KoxLiveShader {
                 val check = CheckBox(activity).apply {
                     text = if (selected) "${settings.chain.indexOf(shader.id) + 1}. ${shader.name}" else shader.name
                     setTextColor(TEXT)
+                    buttonTintList = android.content.res.ColorStateList.valueOf(GOLD)
                     isChecked = selected
                     setOnCheckedChangeListener { _, checked ->
                         if (checked && !settings.chain.contains(shader.id)) settings.chain.add(shader.id)
@@ -252,8 +273,8 @@ object KoxLiveShader {
                 setTextColor(TEXT)
                 background = GradientDrawable().apply {
                     cornerRadius = 10f
-                    setColor(0xAA182C56.toInt())
-                    setStroke(1, ACCENT)
+                    setColor(0xFF111E36.toInt())
+                    setStroke(1, GOLD)
                 }
             }
 
