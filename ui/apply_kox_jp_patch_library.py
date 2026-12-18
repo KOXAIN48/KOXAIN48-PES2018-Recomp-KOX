@@ -21,9 +21,16 @@ hud = hud_script.read_text(encoding="utf-8")
 anchor = '                          addSlider("HUD scale (Winlator 0x–2x)", "hud_scale", 0, 100, 50)\n'
 slider = '                          addSlider("Background opacity (%)", "bg_alpha", 0, 100, 100)\n'
 if slider not in hud:
-    if hud.count(anchor) != 1:
-        raise SystemExit("HUD opacity slider insertion anchor is not unique")
-    hud = hud.replace(anchor, anchor + slider, 1)
+    # The scale-slider line appears both in the patch's generated Kotlin
+    # template and in its verification text. Target the template only.
+    template_start = hud.find("appearance_insert = r'''")
+    if template_start < 0:
+        raise SystemExit("HUD Appearance template anchor is missing")
+    insert_pos = hud.find(anchor, template_start)
+    if insert_pos < 0:
+        raise SystemExit("HUD scale slider is missing from Appearance template")
+    insert_pos += len(anchor)
+    hud = hud[:insert_pos] + slider + hud[insert_pos:]
     hud_script.write_text(hud, encoding="utf-8")
 if 'addSlider("Background opacity (%)", "bg_alpha", 0, 100, 100)' not in hud:
     raise SystemExit("Manual FPS HUD background opacity slider verification failed")
