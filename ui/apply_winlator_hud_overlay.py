@@ -352,7 +352,7 @@ if not all(checks.values()):
 # Keep this in the HUD patch so the control lives in the draggable left-side panel.
 fps_block = r"""
                   val fpsLockLabel = TextView(this).apply {
-                      text = "FPS LOCK: \${prefs.fpsLimit.coerceIn(30, 120)}"
+                      text = "FPS LOCK: ${prefs.fpsLimit.coerceIn(30, 120)}"
                       setTextColor(Color.WHITE)
                       textSize = 14f
                       setPadding(0, pad(14), 0, pad(4))
