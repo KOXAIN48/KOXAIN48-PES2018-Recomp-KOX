@@ -317,6 +317,10 @@ jobs:
           PES17_NDK_VERSION: 28.2.13676358
           PES17_NATIVE_OPTIMISATION: -O2
         run: |
+          echo '===== GENERATED GameActivity.kt lines 1425-1490 ====='
+          nl -ba app/src/main/java/com/pes2017/recomp/GameActivity.kt | sed -n '1425,1490p'
+          echo '===== GENERATED GameActivity dialog APIs ====='
+          grep -nE 'setView\(|window\?|setBackgroundDrawable|addFlags|setDimAmount|setLayout|findViewById|getButton' app/src/main/java/com/pes2017/recomp/GameActivity.kt | tail -40
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace \
             -PprebuiltNative="$GITHUB_WORKSPACE/upstream/prebuilt" \
