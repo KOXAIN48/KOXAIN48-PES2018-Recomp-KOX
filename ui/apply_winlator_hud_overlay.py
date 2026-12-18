@@ -348,52 +348,6 @@ if not all(checks.values()):
     raise SystemExit("Winlator-style KOX HUD implementation verification failed")
 
 
-# Add the live FPS limiter to the HUD checklist using the actual dialog anchor.
-# The upstream-generated HUD panel has changed formatting across patch revisions;
-# anchor on the dialog's checklist binding rather than the appearanceButton layout.
-fps_block = r"""
-                  val fpsLockLabel = TextView(this).apply {
-                      text = "FPS LOCK: ${prefs.fpsLimit.coerceIn(30, 120)}"
-                      setTextColor(Color.WHITE)
-                      textSize = 14f
-                      setPadding(0, pad(14), 0, pad(4))
-                  }
-                  checklist.addView(fpsLockLabel)
-                  checklist.addView(SeekBar(this).apply {
-                      max = 90
-                      progress = prefs.fpsLimit.coerceIn(30, 120) - 30
-                      setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                          override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                              if (!fromUser) return
-                              val limit = value + 30
-                              fpsLockLabel.text = "FPS LOCK: $limit"
-                              prefs.fpsLimit = limit
-                              runCatching { NativeBridge.nativeSetOption("PES17_FPS_LIMIT", limit.toString()) }
-                          }
-                          override fun onStartTrackingTouch(bar: SeekBar) = Unit
-                          override fun onStopTrackingTouch(bar: SeekBar) = Unit
-                      })
-                  })
-"""
-if "FPS LOCK:" not in s:
-    candidates = [".setView(checklist)", ".setView(android.widget.ScrollView(this).apply"]
-    anchor = next((a for a in candidates if s.count(a) == 1), None)
-    if anchor is None:
-        raise SystemExit("HUD dialog checklist binding anchor mismatch; found neither unique checklist view binding")
-    # Insert executable Kotlin statements before the AlertDialog.Builder chain.
-    # Inserting immediately before .setView(checklist) breaks the fluent builder
-    # chain by placing val declarations between .setTitle(...) and .setView(...).
-    dialog_anchor = "        val dialog = AlertDialog.Builder(this)"
-    if s.count(dialog_anchor) != 1:
-        raise SystemExit(
-            f"HUD dialog declaration anchor mismatch: expected one, found {s.count(dialog_anchor)}"
-        )
-    pos = s.index(dialog_anchor)
-    line_start = s.rfind("\\n", 0, pos) + 1
-    indent = s[line_start:pos]
-    block = "\\n".join(indent + line if line else "" for line in fps_block.strip("\\n").splitlines()) + "\\n"
-    s = s[:line_start] + block + s[line_start:]
-
 # Always place the metric checklist in a bounded vertical scroll container.
 plain_view = ".setView(checklist)"
 scroll_view = """.setView(android.widget.ScrollView(this).apply {
@@ -407,62 +361,6 @@ if plain_view in s:
 elif ".setView(android.widget.ScrollView(this)" not in s:
     raise SystemExit("HUD dialog has no recognized checklist view binding")
 
-if "FPS LOCK:" not in s or 'NativeBridge.nativeSetOption("PES17_FPS_LIMIT", limit.toString())' not in s:
-    raise SystemExit("HUD live FPS lock insertion verification failed")
-if ".setView(android.widget.ScrollView(this)" not in s:
-    raise SystemExit("HUD scroll container verification failed")
-
-
-# Normalize the keyboard dialog to an explicitly typed AppCompat dialog.
-# This avoids Kotlin resolving chained Builder/window calls against the wrong receiver
-# after the generated HUD code is inserted into GameActivity.
-keyboard_pattern = re.compile(
-    r'    override fun onKeyboard\(title: String, description: String, initial: String, maxLength: Int\) \{.*?'
-    r'\n    override fun onRumble\(',
-    re.S,
-)
-keyboard_replacement = r'''    override fun onKeyboard(title: String, description: String, initial: String, maxLength: Int) {
-        runOnUiThread {
-            val input = android.widget.EditText(this).apply {
-                setText(initial)
-                setSelection(text.length)
-                filters = arrayOf(android.text.InputFilter.LengthFilter(if (maxLength > 0) maxLength else 256))
-                inputType = android.text.InputType.TYPE_CLASS_TEXT
-                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-                setSingleLine(true)
-            }
-            val builder: androidx.appcompat.app.AlertDialog.Builder =
-                androidx.appcompat.app.AlertDialog.Builder(this)
-            builder.setTitle(if (title.isBlank()) "Enter text" else title)
-            builder.setMessage(description)
-            builder.setView(input)
-            builder.setCancelable(false)
-            builder.setPositiveButton(android.R.string.ok) { _, _ ->
-                NativeBridge.nativeKeyboardResult(true, input.text.toString())
-            }
-            builder.setNegativeButton(android.R.string.cancel) { _, _ ->
-                NativeBridge.nativeKeyboardResult(false, "")
-            }
-            val dialog: androidx.appcompat.app.AlertDialog = builder.create()
-            input.setOnEditorActionListener { _, action, _ ->
-                if (action == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
-                    dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
-                    true
-                } else false
-            }
-            dialog.setOnShowListener {
-                dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-            }
-            dialog.show()
-            input.requestFocus()
-        }
-    }
-
-    override fun onRumble('''
-updated = keyboard_pattern.subn(lambda _: keyboard_replacement, s, count=1)
-if updated[1] != 1:
-    raise SystemExit("Could not normalize the upstream onKeyboard dialog block")
-s = updated[0]
 
 game.write_text(s, encoding="utf-8")
 print("Winlator Modern HUD interaction, metrics palette, scale/alpha and KOX panel customization applied.")
