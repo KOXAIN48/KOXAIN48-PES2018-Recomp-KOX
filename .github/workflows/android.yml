@@ -216,6 +216,8 @@ jobs:
           mkdir -p android/app/src/main/assets/kox-shaders/NATURAL android/app/src/main/assets/kox-shaders/KOX_PC_HDR
           cp ../kox-live-shader/examples/NATURAL/* android/app/src/main/assets/kox-shaders/NATURAL/
           cp ../kox-live-shader/examples/KOX_PC_HDR/* android/app/src/main/assets/kox-shaders/KOX_PC_HDR/
+          mkdir -p android/app/src/main/assets/kox-shaders/DLS5_CLASSIC
+          cp ../kox-live-shader/examples/DLS5_CLASSIC/* android/app/src/main/assets/kox-shaders/DLS5_CLASSIC/
           python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 17
 
       - name: Restore matching native ARM64 library
