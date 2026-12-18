@@ -8,17 +8,26 @@ s = game.read_text(encoding="utf-8")
 # Port Winlator Modern's actual interaction model: direct drag, saved X/Y,
 # tap-to-switch horizontal/vertical, scale and background alpha.
 touch_marker = "// kox_fps_hud_drag:"
-if touch_marker not in s:
-    raise SystemExit("Winlator HUD drag marker not found")
-touch_start = s.rfind("\n", 0, s.index(touch_marker)) + 1
-touch_end_anchor = 'statsText.translationY = hudPositionStore.getFloat("ty", 0f)'
-touch_end_pos = s.find(touch_end_anchor, touch_start)
-if touch_end_pos < 0:
-    raise SystemExit("Winlator HUD legacy position restore block end not found")
-touch_close_line = s.find("\n", touch_end_pos)
-touch_close_end = s.find("\n", touch_close_line + 1)
-if touch_close_line < 0 or touch_close_end < 0:
-    raise SystemExit("Winlator HUD legacy position restore block is incomplete")
+touch_start = -1
+touch_close_end = -1
+if touch_marker in s:
+    touch_start = s.rfind("\n", 0, s.index(touch_marker)) + 1
+    touch_end_anchor = 'statsText.translationY = hudPositionStore.getFloat("ty", 0f)'
+    touch_end_pos = s.find(touch_end_anchor, touch_start)
+    if touch_end_pos < 0:
+        raise SystemExit("Winlator HUD legacy position restore block end not found")
+    touch_close_line = s.find("\n", touch_end_pos)
+    touch_close_end = s.find("\n", touch_close_line + 1)
+    if touch_close_line < 0 or touch_close_end < 0:
+        raise SystemExit("Winlator HUD legacy position restore block is incomplete")
+elif 'hudContainer.addView(\n            statsText,' in s:
+    # Upstream 0.3.2 has no legacy position restore block; attach the handler
+    # before adding statsText to hudContainer. The posted restore runs after layout.
+    touch_start = s.index('        hudContainer.addView(\n            statsText,')
+    touch_close_end = touch_start - 1
+else:
+    raise SystemExit("Upstream HUD label/container insertion anchor not found")
+
 touch = r'''                  // Move the HUD container in the full-screen root; statsText's parent
                   // is only as wide as the label and cannot provide a draggable area.
                   // kox_fps_hud_drag: compatibility marker for the existing HUD-preservation guard.
