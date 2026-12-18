@@ -86,7 +86,7 @@ class KoxPatchManagerActivity : AppCompatActivity() {
                                         }
                                         if (result == null) imported++ else skipped += "$entryName: $result"
                                     } catch (t: Throwable) {
-                                        skipped += "$entryName: \${t.message ?: "invalid file"}"
+                                        skipped += "$entryName: ${t.message ?: "invalid file"}"
                                     }
                                 }
                                 zip.closeEntry()
@@ -99,7 +99,7 @@ class KoxPatchManagerActivity : AppCompatActivity() {
             render()
             toast(importSummary(imported, skipped))
         } catch (t: Throwable) {
-            toast("Import failed: \${t.message}")
+            toast("Import failed: ${t.message}")
         }
     }
 
@@ -110,7 +110,7 @@ class KoxPatchManagerActivity : AppCompatActivity() {
             val skipped = mutableListOf<String>()
             fun walk(dir: DocumentFile) {
                 val children = try { dir.listFiles() } catch (t: Throwable) {
-                    skipped += "\${dir.name ?: "Folder"}: cannot list (\${t.message ?: "access denied"})"
+                    skipped += "${dir.name ?: "Folder"}: cannot list (${t.message ?: "access denied"})"
                     return
                 }
                 children.forEach { doc ->
@@ -126,7 +126,7 @@ class KoxPatchManagerActivity : AppCompatActivity() {
                                 }
                                 if (result == null) imported++ else skipped += "$name: $result"
                             } catch (t: Throwable) {
-                                skipped += "$name: \${t.message ?: "invalid file"}"
+                                skipped += "$name: ${t.message ?: "invalid file"}"
                             }
                         }
                     }
@@ -136,7 +136,7 @@ class KoxPatchManagerActivity : AppCompatActivity() {
             render()
             toast(importSummary(imported, skipped))
         } catch (t: Throwable) {
-            toast("Folder import failed: \${t.message}")
+            toast("Folder import failed: ${t.message}")
         }
     }
 
@@ -169,11 +169,11 @@ class KoxPatchManagerActivity : AppCompatActivity() {
 
     private fun importSummary(imported: Int, skipped: List<String>): String {
         val details = skipped.take(3).joinToString("; ")
-        val extra = if (skipped.size > 3) " (+\${skipped.size - 3} more)" else ""
+        val extra = if (skipped.size > 3) " (+${skipped.size - 3} more)" else ""
         return buildString {
             append("Imported: $imported CPK")
             if (skipped.isNotEmpty()) {
-                append(" | Skipped: \${skipped.size}")
+                append(" | Skipped: ${skipped.size}")
                 if (details.isNotBlank()) append(" — $details$extra")
             }
             if (imported == 0 && skipped.isEmpty()) append(" | No CPK files found")
