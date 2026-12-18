@@ -57,7 +57,6 @@ object KoxLiveShader {
         val shaderRoot = File(base, "SHADERS")
         val configFile = File(base, "config/shader_settings.ini")
         shaderRoot.mkdirs()
-        installBundledPresets(activity, shaderRoot)
         configFile.parentFile?.mkdirs()
         if (!configFile.exists()) configFile.writeText("enabled=0\nchain=\n")
 
@@ -293,26 +292,7 @@ object KoxLiveShader {
     }
 
 
-    private fun installBundledPresets(activity: Activity, root: File) {
-        val presets = listOf("NATURAL", "KOX_PC_HDR")
-        for (id in presets) {
-            val directory = File(root, id)
-            if (!directory.exists() && !directory.mkdirs()) continue
-            for (name in listOf("shader.ini", "fragment.glsl")) {
-                val target = File(directory, name)
-                if (target.exists()) continue
-                try {
-                    activity.assets.open("kox-shaders/$id/$name").use { input ->
-                        target.outputStream().use { output -> input.copyTo(output) }
-                    }
-                } catch (_: Exception) {
-                    // Keep the panel usable even if an optional bundled preset is absent.
-                }
-            }
-        }
-    }
-
-    private fun scan(root: File): List<Shader> {
+    private fun installBundledPresets(activity: Acti    private fun scan(root: File): List<Shader> {
         return root.listFiles()?.filter { it.isDirectory }?.mapNotNull { dir ->
             val ini = File(dir, "shader.ini")
             if (!ini.isFile) return@mapNotNull null
