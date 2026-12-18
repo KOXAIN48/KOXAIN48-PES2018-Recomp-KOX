@@ -263,6 +263,7 @@ s = s[:appearance_start] + appearance_replacement + "\n" + s[appearance_end:]
 
 # Add the Winlator scale/opacity/background and position/size controls to Appearance.
 appearance_insert = r'''                          addSlider("HUD scale (Winlator 0x–2x)", "hud_scale", 0, 100, 50)
+                          addSlider("HUD opacity", "bg_alpha", 0, 100, 100)
                           addSlider("Panel width (0 = Auto)", "width_pct", 0, 100, 0)
                           addSlider("Panel height dp (0 = Auto)", "height_dp", 0, 180, 0)
                           addSlider("Panel padding", "padding", 0, 24, 6)
@@ -336,7 +337,7 @@ checks = {
     "Free drag position persistence": 'putFloat("x", hudContainer.x)' in s and 'putFloat("y", hudContainer.y)' in s,
     "Resizable lower-right corner": "hudResizing" in s and 'putInt("width_px", view.width)' in s,
     "Winlator scale": 'getInt("hud_scale", 50)' in s and "statsText.scaleX = hudScale" in s,
-    "Background opacity": 'getInt("bg_alpha", 100)' in s and "GradientDrawable()" in s,
+    "Background opacity": 'getInt("bg_alpha", 100)' in s and 'addSlider("HUD opacity", "bg_alpha"' in s and "GradientDrawable()" in s,
     "Per-metric editable colors": 'getInt(key, fallback)' in s and 'addHudColorPicker("FPS label color"' in s,
     "Font family": 'getInt("font_family", 0)' in s,
     "20:9 panel width control": 'addSlider("Panel width (0 = Auto)"' in s,
