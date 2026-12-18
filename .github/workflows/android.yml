@@ -174,6 +174,12 @@ jobs:
         run: |
           python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 14
 
+      - name: Apply Winlator-style draggable FPS HUD overlay
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 "$GITHUB_WORKSPACE/ui/apply_winlator_hud_overlay.py"
+
       - name: Move FPS lock into left scrollable FPS HUD panel
         working-directory: upstream
         shell: bash
