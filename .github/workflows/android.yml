@@ -37,12 +37,6 @@ jobs:
         run: |
           python3 "$GITHUB_WORKSPACE/ui/apply_kox_patch_manager.py"
 
-      - name: Port VM GAMEDROID FPS pacing controls into KOX native renderer
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 0
-
       - name: Preflight embedded Python patch scripts
         shell: bash
         run: |
