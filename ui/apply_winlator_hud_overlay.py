@@ -379,10 +379,18 @@ if "FPS LOCK:" not in s:
     anchor = next((a for a in candidates if s.count(a) == 1), None)
     if anchor is None:
         raise SystemExit("HUD dialog checklist binding anchor mismatch; found neither unique checklist view binding")
-    pos = s.index(anchor)
-    line_start = s.rfind("\n", 0, pos) + 1
+    # Insert executable Kotlin statements before the AlertDialog.Builder chain.
+    # Inserting immediately before .setView(checklist) breaks the fluent builder
+    # chain by placing val declarations between .setTitle(...) and .setView(...).
+    dialog_anchor = "        val dialog = AlertDialog.Builder(this)"
+    if s.count(dialog_anchor) != 1:
+        raise SystemExit(
+            f"HUD dialog declaration anchor mismatch: expected one, found {s.count(dialog_anchor)}"
+        )
+    pos = s.index(dialog_anchor)
+    line_start = s.rfind("\\n", 0, pos) + 1
     indent = s[line_start:pos]
-    block = "\n".join(indent + line if line else "" for line in fps_block.strip("\n").splitlines()) + "\n"
+    block = "\\n".join(indent + line if line else "" for line in fps_block.strip("\\n").splitlines()) + "\\n"
     s = s[:line_start] + block + s[line_start:]
 
 # Always place the metric checklist in a bounded vertical scroll container.
