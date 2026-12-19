@@ -31,11 +31,16 @@ jobs:
         run: |
           python3 ui/apply_kox_jp_patch_library.py
 
-      - name: Install KOX CPK Patch Manager
+      - name: Keep upstream VM-style Xbox patch installer
         working-directory: upstream
         shell: bash
         run: |
-          python3 "$GITHUB_WORKSPACE/ui/apply_kox_patch_manager.py"
+          test -s android/app/src/main/java/com/pes2017/recomp/PatchesActivity.kt
+          test -s android/app/src/main/java/com/pes2017/recomp/PatchImportActivity.kt
+          test -s android/app/src/main/java/com/pes2017/recomp/patch/StfsReader.kt
+          test -s android/app/src/main/java/com/pes2017/recomp/patch/StfsPackage.kt
+          test -s android/app/src/main/java/com/pes2017/recomp/patch/install/PatchInstaller.kt
+          echo "Verified upstream VM patch dashboard, STFS/CON reader and installer."
 
       - name: Port VM GAMEDROID FPS pacing controls into KOX native renderer
         working-directory: upstream
