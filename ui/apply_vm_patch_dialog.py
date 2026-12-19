@@ -63,4 +63,28 @@ for label, ok in checks.items():
     print(f"{label}: {'OK' if ok else 'MISSING'}")
 if not all(checks.values()):
     raise SystemExit("VM patch subsystem verification failed")
-print("KOX now uses the full upstream VM patch dashboard and install pipeline.")
+
+# KOX path contract: gameDirectory points at the folder containing default.xex;
+# the importer installs the inner CPKs and DpFileList into the sibling game
+# root's dlc slot, and save payloads into its saves slots. This intentionally
+# differs from VM's app-private files/patch staging directory.
+install_types = src / "patch/install/InstallTypes.kt"
+repository = src / "PatchesRepository.kt"
+types_text = install_types.read_text(encoding="utf-8")
+repository_text = repository.read_text(encoding="utf-8")
+path_contract = {
+    "CPK/DpFileList target is dlc/SYSTEM00000000":
+        'PATCH("patch", "dlc/SYSTEM00000000")' in types_text,
+    "edited-data target is saves/EDIT00000000":
+        'EDITED_DATA("edit", "saves/EDIT00000000")' in types_text,
+    "system-save target is saves/SYSTEM00000000":
+        'SYSTEM("system", "saves/SYSTEM00000000")' in types_text,
+    "configured game folder resolves to its parent game root":
+        "return game.parentFile ?: SaveBackup.savesDir(ctx, prefs).parentFile" in repository_text,
+}
+for label, ok in path_contract.items():
+    print(f"{label}: {'OK' if ok else 'MISSING'}")
+if not all(path_contract.values()):
+    raise SystemExit("KOX patch install path contract failed; refusing to build")
+
+print("KOX patch dashboard, STFS importer and KOX game-root install paths verified.")
