@@ -34,7 +34,7 @@ target = "startActivity(Intent(this, PatchesActivity::class.java))"
 if target not in text:
     import re
     text, count = re.subn(
-        r"startActivity\\(Intent\\(this, (?:VmPatchDialogActivity|KoxPatchManagerActivity)::class.java\\)\\)",
+        r"startActivity\(Intent\(this, (?:VmPatchDialogActivity|KoxPatchManagerActivity)::class.java\)\)",
         target,
         text,
         count=1,
