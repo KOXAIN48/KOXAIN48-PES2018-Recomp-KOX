@@ -199,6 +199,10 @@ jobs:
         run: |
           python3 ui/kox_two_column.py upstream/android/app/src/main/res
 
+      - name: Replace KOX patch page with VM-style Patch dialog
+        run: |
+          python3 ui/apply_vm_patch_dialog.py upstream
+
       - name: Validate native Android UI resources and IDs
         run: |
           python3 ui/validate_native_ui.py upstream/android/app/src/main
