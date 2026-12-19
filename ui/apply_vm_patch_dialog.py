@@ -42,15 +42,17 @@ import kotlin.concurrent.thread
 /** Compact VM-style Patch modal backed by the upstream STFS/CON installer. */
 class VmPatchDialogActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        supportRequestWindowFeature(Window.FEATURE_NO_TITLE)
         super.onCreate(savedInstanceState)
+        supportRequestWindowFeature(Window.FEATURE_NO_TITLE)
         window?.setBackgroundDrawableResource(android.R.color.transparent)
         window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        window?.attributes = window?.attributes?.apply {
-            width = (resources.displayMetrics.widthPixels * 0.88f).toInt()
-            height = WindowManager.LayoutParams.WRAP_CONTENT
-            gravity = Gravity.CENTER
-            dimAmount = 0.76f
+        window?.let { dialogWindow ->
+            val params = dialogWindow.attributes
+            params.width = (resources.displayMetrics.widthPixels * 0.88f).toInt()
+            params.height = WindowManager.LayoutParams.WRAP_CONTENT
+            params.gravity = Gravity.CENTER
+            params.dimAmount = 0.76f
+            dialogWindow.attributes = params
         }
 
         val density = resources.displayMetrics.density
