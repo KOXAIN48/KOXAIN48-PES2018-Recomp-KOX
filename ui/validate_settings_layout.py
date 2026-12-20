@@ -107,7 +107,7 @@ else:
         wide_defined = set()
         for node in wide_tree.getroot().iter():
             raw_id = node.attrib.get("{http://schemas.android.com/apk/res/android}id", "")
-            match = re.fullmatch(r"@\\+?id/([A-Za-z0-9_]+)", raw_id)
+            match = re.fullmatch(r"@\+?id/([A-Za-z0-9_]+)", raw_id)
             if match:
                 wide_defined.add(match.group(1))
         wide_missing = sorted(refs - wide_defined)
