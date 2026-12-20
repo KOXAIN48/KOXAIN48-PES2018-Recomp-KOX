@@ -57,7 +57,7 @@ try:
         for child in list(parent):
             parent_of[child] = parent
         raw_id = parent.attrib.get("{http://schemas.android.com/apk/res/android}id", "")
-        match = re.fullmatch(r"@\\+?id/([A-Za-z0-9_]+)", raw_id)
+        match = re.fullmatch(r"@\+?id/([A-Za-z0-9_]+)", raw_id)
         if match:
             node_by_id[match.group(1)] = parent
 
