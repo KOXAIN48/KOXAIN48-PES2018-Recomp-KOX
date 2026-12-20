@@ -110,21 +110,46 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-ccache-ndk28-balanced-
 
-      - name: Download private PES2018 XEX release asset
+      - name: Download base XEX and PES 2018 1.05 title update
         env:
           GH_TOKEN: ${{ secrets.XEX_REPO_TOKEN }}
         run: |
+          set -euo pipefail
           test -n "$GH_TOKEN" || { echo "XEX_REPO_TOKEN secret is missing"; exit 1; }
-          mkdir -p upstream/GAME
+          mkdir -p upstream/GAME "$RUNNER_TEMP/kox-xexp"
           gh release download pes2018-input \
             --repo KOXAIN48/PES2018-KOX-PRIVATE \
             --pattern default.xex \
             --dir upstream/GAME
+          gh release download pes2018-input \
+            --repo KOXAIN48/PES2018-KOX-PRIVATE \
+            --pattern tu0000000E_00000000 \
+            --dir "$RUNNER_TEMP/kox-xexp"
           test -s upstream/GAME/default.xex
+          test -s "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000"
+          c++ -std=c++20 -O2 \
+            -I upstream/third_party/XenonRecomp/XenonUtils \
+            -I upstream/third_party/XenonRecomp/thirdparty/simde \
+            -I upstream/third_party/XenonRecomp/thirdparty/libmspack/libmspack/mspack \
+            -I upstream/third_party/XenonRecomp/thirdparty/tiny-AES-c \
+            -I upstream/third_party/XenonRecomp/thirdparty/TinySHA1 \
+            .github/tools/kox_xexp.cpp \
+            upstream/third_party/XenonRecomp/XenonUtils/xex_patcher.cpp \
+            upstream/third_party/XenonRecomp/XenonUtils/memory_mapped_file.cpp \
+            upstream/third_party/XenonRecomp/thirdparty/libmspack/libmspack/mspack/lzxd.c \
+            upstream/third_party/XenonRecomp/thirdparty/tiny-AES-c/aes.c \
+            -o "$RUNNER_TEMP/kox-xexp/kox_xexp"
+          python3 .github/tools/apply_pes105.py \
+            "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000" \
+            upstream/GAME/default.xex \
+            "$RUNNER_TEMP/kox-xexp/default-105.xex" \
+            "$RUNNER_TEMP/kox-xexp/kox_xexp"
+          cp "$RUNNER_TEMP/kox-xexp/default-105.xex" upstream/GAME/default.xex
+          rm -f upstream/pes/default.xex upstream/pes/default.pe
           XEX_SHA256=$(sha256sum upstream/GAME/default.xex | awk '{print $1}')
           echo "PES17_XEX_SHA256_SP=$XEX_SHA256" >> "$GITHUB_ENV"
           echo "PES17_XEX_SHA256_MP=$XEX_SHA256" >> "$GITHUB_ENV"
-          echo "Private XEX downloaded and checksum recorded."
+          echo "PES 2018 v1.05 executable is now the sole input to XenonRecomp."
 
       - name: Apply KOX Mali GPU load-scaling patch
         working-directory: upstream
