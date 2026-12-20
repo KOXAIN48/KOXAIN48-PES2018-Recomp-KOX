@@ -112,7 +112,7 @@ else:
                 wide_parent[child] = parent
             raw_id = next((value for key, value in parent.attrib.items()
                            if key.endswith("}id") or key == "android:id" or key.endswith(":id")), "")
-            match = re.fullmatch(r"@\\+?id/([A-Za-z0-9_]+)", raw_id)
+            match = re.fullmatch(r"@\+?id/([A-Za-z0-9_]+)", raw_id)
             if match:
                 name = match.group(1)
                 wide_defined.add(name)
