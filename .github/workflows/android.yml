@@ -207,6 +207,10 @@ jobs:
         run: |
           python3 ui/apply_vm_patch_dialog.py upstream
 
+      - name: Add Paket 1.05 installer beside Advanced in Settings
+        run: |
+          python3 ui/apply_package_105_settings.py
+
       - name: Validate native Android UI resources and IDs
         run: |
           python3 ui/validate_native_ui.py upstream/android/app/src/main
