@@ -134,8 +134,8 @@ jobs:
           from pathlib import Path
           header = Path("upstream/third_party/XenonRecomp/XenonUtils/xbox.h")
           source = header.read_text()
-          old = "            be<uint32_t> Error;\\n            be<uint32_t> Length;"
-          new = "            uint32_t Error;\\n            uint32_t Length;"
+          old = "            be<uint32_t> Error;\n            be<uint32_t> Length;"
+          new = "            uint32_t Error;\n            uint32_t Length;"
           if source.count(old) != 1:
               raise SystemExit("Expected XXOVERLAPPED compatibility block exactly once")
           header.write_text(source.replace(old, new, 1))
