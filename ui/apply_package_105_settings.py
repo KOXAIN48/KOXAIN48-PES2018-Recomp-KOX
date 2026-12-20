@@ -73,7 +73,7 @@ if tab_anchor in x:
 elif '@+id/tab_package' not in x:
     raise SystemExit("Settings tab XML anchor missing; refusing unsafe patch")
 
-page_anchor = """            <!-- GAME FILES: where the game is, the saves, what the app keeps. -->"""
+page_anchor = """            <LinearLayout\n                android:id="@+id/page_files" """
 package_page = """            <!-- KONAMI DATA PACK 1.05: routes into the real patch import/scan/install pipeline. -->
             <LinearLayout
                 android:id="@+id/page_package"
