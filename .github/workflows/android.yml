@@ -127,6 +127,19 @@ jobs:
             --dir "$RUNNER_TEMP/kox-xexp"
           test -s upstream/GAME/default.xex
           test -s "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000"
+          # GCC rejects non-trivial be<T> members inside this anonymous union.
+          # These fields are layout-only for the XEXP patcher; keep their 32-bit
+          # layout while making the host-side compatibility header valid.
+          python3 - <<'PY'
+          from pathlib import Path
+          header = Path("upstream/third_party/XenonRecomp/XenonUtils/xbox.h")
+          source = header.read_text()
+          old = "            be<uint32_t> Error;\\n            be<uint32_t> Length;"
+          new = "            uint32_t Error;\\n            uint32_t Length;"
+          if source.count(old) != 1:
+              raise SystemExit("Expected XXOVERLAPPED compatibility block exactly once")
+          header.write_text(source.replace(old, new, 1))
+          PY
           c++ -std=c++20 -O2 \
             -I upstream/third_party/XenonRecomp/XenonUtils \
             -I upstream/third_party/XenonRecomp/thirdparty/simde \
