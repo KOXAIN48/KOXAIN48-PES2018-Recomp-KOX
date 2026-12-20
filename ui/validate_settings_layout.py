@@ -105,23 +105,25 @@ else:
     try:
         wide_tree = ET.parse(wide_layout)
         wide_defined = set()
-        for node in wide_tree.getroot().iter():
-            raw_id = node.attrib.get("{http://schemas.android.com/apk/res/android}id", "")
-            match = re.fullmatch(r"@\+?id/([A-Za-z0-9_]+)", raw_id)
-            if match:
-                wide_defined.add(match.group(1))
-        wide_missing = sorted(refs - wide_defined)
-        if wide_missing:
-            errors.append("SettingsActivity references IDs absent from layout-w600dp/activity_settings.xml: " + ", ".join(wide_missing))
-        # The tab itself must remain inside the tab bar in the wide variant.
-        wide_nodes = {node.attrib.get("{http://schemas.android.com/apk/res/android}id"): node
-                      for node in wide_tree.getroot().iter()}
+        wide_nodes = {}
         wide_parent = {}
         for parent in wide_tree.getroot().iter():
             for child in list(parent):
                 wide_parent[child] = parent
-        package_tab = wide_nodes.get("@+id/tab_package")
-        tab_bar_wide = wide_nodes.get("@+id/tab_bar")
+            raw_id = next((value for key, value in parent.attrib.items()
+                           if key.endswith("}id") or key == "android:id" or key.endswith(":id")), "")
+            match = re.fullmatch(r"@\\+?id/([A-Za-z0-9_]+)", raw_id)
+            if match:
+                name = match.group(1)
+                wide_defined.add(name)
+                wide_nodes[name] = parent
+        wide_missing = sorted(refs - wide_defined)
+        print(f"Wide Settings layout: {wide_layout} | IDs found: {len(wide_defined)}")
+        if wide_missing:
+            errors.append("SettingsActivity references IDs absent from layout-w600dp/activity_settings.xml: " + ", ".join(wide_missing))
+        # The tab itself must remain inside the tab bar in the wide variant.
+        package_tab = wide_nodes.get("tab_package")
+        tab_bar_wide = wide_nodes.get("tab_bar")
         if package_tab is None or tab_bar_wide is None or wide_parent.get(package_tab) is not tab_bar_wide:
             errors.append("tab_package must be present directly inside tab_bar in the wide Settings layout")
     except ET.ParseError as exc:
