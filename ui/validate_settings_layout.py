@@ -95,7 +95,39 @@ missing = sorted(refs - defined)
 if missing:
     errors.append("SettingsActivity references IDs absent from activity_settings.xml and its includes: " + ", ".join(missing))
 
-print(f"SettingsActivity IDs: {len(refs)} | IDs in settings layout/include tree: {len(defined)} | layouts scanned: {len(seen_layouts)}")
+# Android selects layout-w600dp on wide landscape devices. It is generated
+# before the Paket 1.05 page is injected unless explicitly regenerated later.
+# Verify every Kotlin-bound ID exists in that selected resource as well.
+wide_layout = layout_root.parent / "layout-w600dp" / "activity_settings.xml"
+if not wide_layout.is_file():
+    errors.append("wide Settings layout is missing: layout-w600dp/activity_settings.xml")
+else:
+    try:
+        wide_tree = ET.parse(wide_layout)
+        wide_defined = set()
+        for node in wide_tree.getroot().iter():
+            raw_id = node.attrib.get("{http://schemas.android.com/apk/res/android}id", "")
+            match = re.fullmatch(r"@\\+?id/([A-Za-z0-9_]+)", raw_id)
+            if match:
+                wide_defined.add(match.group(1))
+        wide_missing = sorted(refs - wide_defined)
+        if wide_missing:
+            errors.append("SettingsActivity references IDs absent from layout-w600dp/activity_settings.xml: " + ", ".join(wide_missing))
+        # The tab itself must remain inside the tab bar in the wide variant.
+        wide_nodes = {node.attrib.get("{http://schemas.android.com/apk/res/android}id"): node
+                      for node in wide_tree.getroot().iter()}
+        wide_parent = {}
+        for parent in wide_tree.getroot().iter():
+            for child in list(parent):
+                wide_parent[child] = parent
+        package_tab = wide_nodes.get("@+id/tab_package")
+        tab_bar_wide = wide_nodes.get("@+id/tab_bar")
+        if package_tab is None or tab_bar_wide is None or wide_parent.get(package_tab) is not tab_bar_wide:
+            errors.append("tab_package must be present directly inside tab_bar in the wide Settings layout")
+    except ET.ParseError as exc:
+        errors.append(f"malformed wide Settings layout: {exc}")
+
+print(f"SettingsActivity IDs: {len(refs)} | default IDs: {len(defined)} | layouts scanned: {len(seen_layouts)}")
 if errors:
     for error in errors:
         print("FAIL:", error)
