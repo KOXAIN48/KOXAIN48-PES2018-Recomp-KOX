@@ -199,6 +199,10 @@ jobs:
         run: |
           python3 ui/kox_two_column.py upstream/android/app/src/main/res
 
+      - name: Integrate VM-style KOX patch inbox and source staging
+        run: |
+          python3 ui/apply_kox_patch_library.py
+
       - name: Use full VM patch dashboard and installer
         run: |
           python3 ui/apply_vm_patch_dialog.py upstream
