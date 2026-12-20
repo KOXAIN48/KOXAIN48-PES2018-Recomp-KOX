@@ -211,6 +211,10 @@ jobs:
         run: |
           python3 ui/apply_package_105_settings.py
 
+      - name: Regenerate wide Settings layout after adding Paket 1.05
+        run: |
+          python3 ui/kox_two_column.py upstream/android/app/src/main/res
+
       - name: Reconcile legacy HUD Settings binding after all UI patches
         run: |
           python3 ui/fix_settings_hud_binding.py upstream/android/app/src/main
