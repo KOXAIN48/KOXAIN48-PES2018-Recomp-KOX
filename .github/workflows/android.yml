@@ -211,6 +211,10 @@ jobs:
         run: |
           python3 ui/apply_package_105_settings.py
 
+      - name: Validate SettingsActivity against its layout and included views
+        run: |
+          python3 ui/validate_settings_layout.py upstream/android/app/src/main
+
       - name: Validate native Android UI resources and IDs
         run: |
           python3 ui/validate_native_ui.py upstream/android/app/src/main
