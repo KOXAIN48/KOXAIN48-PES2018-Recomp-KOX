@@ -107,16 +107,35 @@ else:
         wide_defined = set()
         wide_nodes = {}
         wide_parent = {}
-        for parent in wide_tree.getroot().iter():
-            for child in list(parent):
-                wide_parent[child] = parent
-            raw_id = next((value for key, value in parent.attrib.items()
-                           if key.endswith("}id") or key == "android:id" or key.endswith(":id")), "")
-            match = re.fullmatch(r"@\+?id/([A-Za-z0-9_]+)", raw_id)
-            if match:
-                name = match.group(1)
-                wide_defined.add(name)
-                wide_nodes[name] = parent
+        wide_seen_layouts = set()
+
+        def scan_wide_tree(tree):
+            for parent in tree.getroot().iter():
+                for child in list(parent):
+                    wide_parent[child] = parent
+                raw_id = next((value for key, value in parent.attrib.items()
+                               if key.endswith("}id") or key == "android:id" or key.endswith(":id")), "")
+                match = re.fullmatch(r"@\\+?id/([A-Za-z0-9_]+)", raw_id)
+                if match:
+                    name = match.group(1)
+                    wide_defined.add(name)
+                    wide_nodes[name] = parent
+                for key, value in parent.attrib.items():
+                    if key.endswith("}layout") or key == "layout":
+                        include = re.fullmatch(r"@layout/([A-Za-z0-9_]+)", value)
+                        if include and include.group(1) not in wide_seen_layouts:
+                            include_name = include.group(1)
+                            wide_seen_layouts.add(include_name)
+                            include_path = layout_root / (include_name + ".xml")
+                            if not include_path.is_file():
+                                errors.append(f"wide included layout not found: {include_name}")
+                                continue
+                            try:
+                                scan_wide_tree(ET.parse(include_path))
+                            except ET.ParseError as exc:
+                                errors.append(f"malformed wide included layout {include_name}: {exc}")
+
+        scan_wide_tree(wide_tree)
         wide_missing = sorted(refs - wide_defined)
         print(f"Wide Settings layout: {wide_layout} | IDs found: {len(wide_defined)}")
         if wide_missing:
