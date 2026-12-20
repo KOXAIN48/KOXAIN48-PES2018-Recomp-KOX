@@ -211,6 +211,10 @@ jobs:
         run: |
           python3 ui/apply_package_105_settings.py
 
+      - name: Reconcile legacy HUD Settings binding after all UI patches
+        run: |
+          python3 ui/fix_settings_hud_binding.py upstream/android/app/src/main
+
       - name: Validate SettingsActivity against its layout and included views
         run: |
           python3 ui/validate_settings_layout.py upstream/android/app/src/main
