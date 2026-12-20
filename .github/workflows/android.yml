@@ -140,6 +140,13 @@ jobs:
               raise SystemExit("Expected XXOVERLAPPED compatibility block exactly once")
           header.write_text(source.replace(old, new, 1))
           PY
+          # Compile tiny-AES as C: aes.hpp declares its API with extern "C".
+          # Passing aes.c directly to the C++ driver mangles its symbols and
+          # leaves XexPatcher's AES references unresolved at link time.
+          cc -std=c11 -O2 \
+            -I upstream/third_party/XenonRecomp/thirdparty/tiny-AES-c \
+            -c upstream/third_party/XenonRecomp/thirdparty/tiny-AES-c/aes.c \
+            -o "$RUNNER_TEMP/kox-xexp/aes.o"
           c++ -std=c++20 -O2 \
             -I upstream/third_party/XenonRecomp/XenonUtils \
             -I upstream/third_party/XenonRecomp/thirdparty/simde \
@@ -150,7 +157,7 @@ jobs:
             upstream/third_party/XenonRecomp/XenonUtils/xex_patcher.cpp \
             upstream/third_party/XenonRecomp/XenonUtils/memory_mapped_file.cpp \
             upstream/third_party/XenonRecomp/thirdparty/libmspack/libmspack/mspack/lzxd.c \
-            upstream/third_party/XenonRecomp/thirdparty/tiny-AES-c/aes.c \
+            "$RUNNER_TEMP/kox-xexp/aes.o" \
             -o "$RUNNER_TEMP/kox-xexp/kox_xexp"
           python3 .github/tools/apply_pes105.py \
             "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000" \
