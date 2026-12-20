@@ -16,7 +16,7 @@ if not java.is_file() or not layout.is_file():
     raise SystemExit("SettingsActivity.kt or activity_settings.xml is missing")
 
 source = java.read_text(encoding="utf-8")
-refs = set(re.findall(r"R[.]id[.](\\w+)", source))
+refs = set(re.findall(r"R[.]id[.]([A-Za-z0-9_]+)", source))
 seen_layouts = set()
 defined = set()
 errors = []
@@ -37,11 +37,11 @@ def scan_layout(name):
     for node in tree.iter():
         for key, value in node.attrib.items():
             if key.endswith("}id") or key == "android:id":
-                match = re.fullmatch(r"@[+]?id/(\\w+)", value)
+                match = re.fullmatch(r"@[+]?id/([A-Za-z0-9_]+)", value)
                 if match:
                     defined.add(match.group(1))
             if key.endswith("}layout") or key == "layout":
-                match = re.fullmatch(r"@layout/(\\w+)", value)
+                match = re.fullmatch(r"@layout/([A-Za-z0-9_]+)", value)
                 if match:
                     scan_layout(match.group(1))
 
