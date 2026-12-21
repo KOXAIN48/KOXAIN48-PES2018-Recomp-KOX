@@ -43,6 +43,10 @@ jobs:
           path: upstream
           persist-credentials: false
 
+      - name: Correct XenonRecomp bounds convergence detection
+        run: |
+          python3 .github/tools/fix_xenonrecomp_bounds_loop.py
+
       - name: Restore default upstream PES2018 patch installer
         run: |
           python3 ui/apply_kox_jp_patch_library.py
