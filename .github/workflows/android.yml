@@ -3,6 +3,22 @@ name: KOX PES2018 Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      pes105_package_repo:
+        description: "Repository that hosts the PES 1.05 STFS package"
+        required: true
+        type: string
+        default: "KOXAIN48/PES2018-KOX-PRIVATE"
+      pes105_package_tag:
+        description: "Release tag containing tu0000000E"
+        required: true
+        type: string
+        default: "pes2018-input"
+      pes105_package_asset:
+        description: "Exact STFS package asset filename"
+        required: true
+        type: string
+        default: "tu0000000E_00000000"
   push:
     branches:
       - experiment-skip-replay-fps375
@@ -110,21 +126,28 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-ccache-ndk28-balanced-
 
-      - name: Download base XEX and PES 2018 1.05 title update
+      - name: Download base XEX and selected PES 2018 1.05 title update
         env:
           GH_TOKEN: ${{ secrets.XEX_REPO_TOKEN }}
+          PES105_PACKAGE_REPO: ${{ inputs.pes105_package_repo || 'KOXAIN48/PES2018-KOX-PRIVATE' }}
+          PES105_PACKAGE_TAG: ${{ inputs.pes105_package_tag || 'pes2018-input' }}
+          PES105_PACKAGE_ASSET: ${{ inputs.pes105_package_asset || 'tu0000000E_00000000' }}
         run: |
           set -euo pipefail
           test -n "$GH_TOKEN" || { echo "XEX_REPO_TOKEN secret is missing"; exit 1; }
+          [[ "$PES105_PACKAGE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "Invalid package repository"; exit 1; }
+          [[ "$PES105_PACKAGE_TAG" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "Invalid package release tag"; exit 1; }
+          [[ "$PES105_PACKAGE_ASSET" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "Invalid package asset filename"; exit 1; }
           mkdir -p upstream/GAME "$RUNNER_TEMP/kox-xexp"
           gh release download pes2018-input \
             --repo KOXAIN48/PES2018-KOX-PRIVATE \
             --pattern default.xex \
             --dir upstream/GAME
-          gh release download pes2018-input \
-            --repo KOXAIN48/PES2018-KOX-PRIVATE \
-            --pattern tu0000000E_00000000 \
+          gh release download "$PES105_PACKAGE_TAG" \
+            --repo "$PES105_PACKAGE_REPO" \
+            --pattern "$PES105_PACKAGE_ASSET" \
             --dir "$RUNNER_TEMP/kox-xexp"
+          mv "$RUNNER_TEMP/kox-xexp/$PES105_PACKAGE_ASSET" "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000"
           test -s upstream/GAME/default.xex
           test -s "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000"
           # GCC rejects non-trivial be<T> members inside this anonymous union.
