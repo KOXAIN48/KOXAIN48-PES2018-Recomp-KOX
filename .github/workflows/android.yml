@@ -363,6 +363,7 @@ jobs:
             upstream/config/PES.active.toml
             upstream/pes/default.xex
             upstream/GAME/default.xex
+            upstream/ppc/*.cpp
 
       - name: Save native ARM64 library cache
         if: steps.native-cache.outputs.cache-hit != 'true'
