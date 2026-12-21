@@ -147,7 +147,9 @@ jobs:
             --repo "$PES105_PACKAGE_REPO" \
             --pattern "$PES105_PACKAGE_ASSET" \
             --dir "$RUNNER_TEMP/kox-xexp"
-          mv "$RUNNER_TEMP/kox-xexp/$PES105_PACKAGE_ASSET" "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000"
+          if [[ "$PES105_PACKAGE_ASSET" != "tu0000000E_00000000" ]]; then
+            mv "$RUNNER_TEMP/kox-xexp/$PES105_PACKAGE_ASSET" "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000"
+          fi
           test -s upstream/GAME/default.xex
           test -s "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000"
           # GCC rejects non-trivial be<T> members inside this anonymous union.
