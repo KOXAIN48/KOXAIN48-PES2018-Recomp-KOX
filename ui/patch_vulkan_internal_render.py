@@ -354,6 +354,17 @@ new_alpha = """            Id toGuestX = Emit(Op::Load, m_float,
 s = replace_once(s, old_alpha, new_alpha, "anisotropic alpha-test coordinate transform")
 p.write_text(s, encoding="utf-8")
 
-if "/ 1280.0" not in s or "/ 720.0" not in s or "maxScaleX" not in s or "maxScaleY" not in s:
-    raise SystemExit("Independent Vulkan X/Y device-limit verification failed")
+# Validate the renderer source itself. The local variable s is reused above
+# for shader_translator.cpp, so checking it here accidentally inspected the
+# wrong file and failed every build despite the renderer patch being present.
+renderer_source = (ROOT / "runtime/gpu/vulkan/renderer.cpp").read_text(encoding="utf-8")
+required_renderer_tokens = (
+    "/ 1280.0", "/ 720.0", "maxScaleX", "maxScaleY",
+    "properties.limits.maxImageDimension2D",
+    "g.presentWidth", "g.presentHeight",
+)
+missing_renderer_tokens = [token for token in required_renderer_tokens if token not in renderer_source]
+if missing_renderer_tokens:
+    raise SystemExit("Independent Vulkan X/Y device-limit verification failed: " + ", ".join(missing_renderer_tokens))
+print("Verified Vulkan X/Y device limits in renderer.cpp.")
 print("Patched Vulkan anisotropic targets, resolves, viewport/scissor, shader factors, query area, preset and custom X/Y controls.")
