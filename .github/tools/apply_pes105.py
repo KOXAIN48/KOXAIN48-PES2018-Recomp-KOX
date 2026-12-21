@@ -17,6 +17,12 @@ def fail(message):
 data = PACKAGE.read_bytes()
 if len(data) < 0xC000 or data[:4] not in (b"LIVE", b"PIRS"):
     fail("title update is not a valid Xbox 360 STFS package")
+content_type = struct.unpack_from(">I", data, 0x344)[0]
+if content_type != 0x000B0000:
+    fail(f"package content type is not a Title Update (0x{content_type:08X})")
+package_title_id = struct.unpack_from(">I", data, 0x360)[0]
+if package_title_id != 0x4A3007D3:
+    fail(f"package Title ID is not PES 2018 Europe (0x{package_title_id:08X})")
 if ((struct.unpack_from(">I", data, 0x340)[0] + 0xFFF) & 0xF000) >> 12 != 0xB:
     fail("unsupported STFS layout")
 
@@ -81,6 +87,26 @@ if not patch or patch[:4] != b"XEX2":
     fail("package does not contain a valid default.xexp")
 if not BASE_XEX.is_file() or BASE_XEX.read_bytes()[:4] != b"XEX2":
     fail("base default.xex is missing or invalid")
+
+def xex_title_id(blob, label):
+    if len(blob) < 0x18 or blob[:4] != b"XEX2":
+        fail(f"{label} is not a valid XEX2 executable")
+    count = struct.unpack_from(">I", blob, 0x14)[0]
+    if 0x18 + count * 8 > len(blob):
+        fail(f"{label} has a malformed XEX header")
+    exec_info = None
+    for i in range(count):
+        key, value = struct.unpack_from(">II", blob, 0x18 + i * 8)
+        if key == 0x00040006:
+            exec_info = value
+            break
+    if exec_info is None or exec_info + 24 > len(blob):
+        fail(f"{label} has no valid execution information")
+    return struct.unpack_from(">I", blob, exec_info + 12)[0]
+
+base_title_id = xex_title_id(BASE_XEX.read_bytes(), "base default.xex")
+if base_title_id != package_title_id:
+    fail(f"base XEX Title ID {base_title_id:08X} does not match package {package_title_id:08X}")
 
 tmp_patch = OUTPUT_XEX.with_suffix(".xexp")
 tmp_patch.write_bytes(patch)
