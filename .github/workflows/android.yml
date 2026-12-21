@@ -331,7 +331,9 @@ jobs:
         working-directory: upstream
         env:
           JOBS: '2'
-          PROFILE: balanced
+          # The updated XEX has not yet been validated with balanced register-local
+          # assumptions. Use the conservative allocator profile for the 1.05 image.
+          PROFILE: safe
           DIAGNOSTICS: 'OFF'
           CCACHE: '1'
           CCACHE_DIR: ~/.cache/ccache
@@ -342,6 +344,21 @@ jobs:
           test -s build-android/libpes17.so
           mkdir -p prebuilt/arm64-v8a
           cp build-android/libpes17.so prebuilt/arm64-v8a/libpes17.so
+
+      - name: Upload XenonRecomp diagnostics when native compilation fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pes105-xenonrecomp-diagnostics-${{ github.run_id }}
+          if-no-files-found: warn
+          path: |
+            upstream/logs-analyse.txt
+            upstream/logs-recomp.txt
+            upstream/logs-cmake.txt
+            upstream/config/PES.toml
+            upstream/config/PES.active.toml
+            upstream/pes/default.xex
+            upstream/GAME/default.xex
 
       - name: Save native ARM64 library cache
         if: steps.native-cache.outputs.cache-hit != 'true'
