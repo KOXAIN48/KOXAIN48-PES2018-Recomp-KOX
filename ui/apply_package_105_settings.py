@@ -101,7 +101,7 @@ package_page = """            <!-- KONAMI DATA PACK 1.05: routes into the real p
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:text="Pilih & Instal Paket 1.05" />
+                        android:text="Pilih &amp; Instal Paket 1.05" />
                 </LinearLayout>
             </LinearLayout>
 
