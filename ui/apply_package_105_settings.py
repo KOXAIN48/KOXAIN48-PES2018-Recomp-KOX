@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Add a real Settings shortcut for the existing Konami 1.05 patch installer."""
+# Rebuild trigger after fixing XML entity escaping in the generated Paket 1.05 label.
 from pathlib import Path
 
 root = Path("upstream/android/app/src/main")
