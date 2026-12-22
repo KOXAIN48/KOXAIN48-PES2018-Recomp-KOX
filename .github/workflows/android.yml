@@ -343,10 +343,10 @@ jobs:
           import re
           path = Path("tools/fix_heaplinks.py")
           source = path.read_text(encoding="utf-8")
-          old_compare = r'cr6\\.compare<uint32_t>\\(ctx\\.r(?P=b)\\.u32, ctx\\.r(?P=f)\\.u32, xer\\);'
-          new_compare = r'ctx\\.cr6\\.compare<uint32_t>\\(ctx\\.r(?P=b)\\.u32, ctx\\.r(?P=f)\\.u32, ctx\\.xer\\);'
-          old_branch = r'if \\(!cr6\\.eq\\) goto loc_(?P<label>[0-9A-F]+);'
-          new_branch = r'if \\(!ctx\\.cr6\\.eq\\) goto loc_(?P<label>[0-9A-F]+);'
+          old_compare = r'cr6\.compare<uint32_t>\(ctx\.r(?P=b)\.u32, ctx\.r(?P=f)\.u32, xer\);'
+          new_compare = r'ctx\.cr6\.compare<uint32_t>\(ctx\.r(?P=b)\.u32, ctx\.r(?P=f)\.u32, ctx\.xer\);'
+          old_branch = r'if \(!cr6\.eq\) goto loc_(?P<label>[0-9A-F]+);'
+          new_branch = r'if \(!ctx\.cr6\.eq\) goto loc_(?P<label>[0-9A-F]+);'
           if source.count(old_compare) != 1 or source.count(old_branch) != 1:
               raise SystemExit("Unexpected upstream heaplink matcher; refusing an unverified edit")
           source = source.replace(old_compare, new_compare, 1).replace(old_branch, new_branch, 1)
