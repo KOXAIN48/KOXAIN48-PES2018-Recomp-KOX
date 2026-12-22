@@ -40,7 +40,7 @@ cmake = CMAKE.read_text(encoding="utf-8")
 ppc_anchor = 'target_compile_options(ppc_recomp PRIVATE -include "${CMAKE_SOURCE_DIR}/runtime/mmio_hook.h")'
 ppc_add = ppc_anchor + '''
 target_compile_options(ppc_recomp PRIVATE
-    -include "${CMAKE_SOURCE_DIR}/runtime/kox_symbol_aliases.h")'''
+    "SHELL:-include ${CMAKE_SOURCE_DIR}/runtime/kox_symbol_aliases.h")'''
 if "runtime/kox_symbol_aliases.h" not in cmake:
     if cmake.count(ppc_anchor) != 1:
         raise SystemExit("Unexpected ppc_recomp compile-option anchor")
