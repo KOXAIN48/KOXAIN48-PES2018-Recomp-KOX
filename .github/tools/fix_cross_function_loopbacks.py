@@ -21,6 +21,7 @@ REPAIRS = (
     ("sub_831E9220", "sub_831E9328", "loc_831E92CC"),
     ("sub_8394A120", "sub_8394A148", "loc_8394A134"),
     ("sub_8394A3E0", "sub_8394A400", "loc_8394A3F8"),
+    ("sub_839F6CD0", "sub_839F6D08", "loc_839F6D00"),
 )
 
 def find_function(path, text, function):
