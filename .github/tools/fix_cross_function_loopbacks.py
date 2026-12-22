@@ -82,14 +82,21 @@ for source_func, target_func, label in REPAIRS:
     loop_block = loop_block.replace(label + ":", local_label + ":", 1)
     loop_block = loop_block.replace(external_branch, local_branch, 1)
 
-    declaration = "PPC_FUNC_PROLOGUE();\n\tuint32_t ea{};"
-    if dst_chunk.count(declaration) != 1:
-        raise SystemExit(f"{target_func}: unexpected target function prologue")
+    prologue = "PPC_FUNC_PROLOGUE();"
+    if dst_chunk.count(prologue) != 1:
+        raise SystemExit(f"{target_func}: expected one PPC function prologue; found {dst_chunk.count(prologue)}")
+    # Most secondary entries already declare ea immediately after the
+    # prologue. Some XenonRecomp tail-entry fragments omit it, so add it
+    # before copying a loop body that uses ea.
+    insertion = prologue
+    after_prologue = dst_chunk.split(prologue, 1)[1]
+    if not re.match(r"\\s*uint32_t ea\\{\\};", after_prologue):
+        insertion += "\\n\\tuint32_t ea{};"
     patched_chunk = dst_chunk.replace(
-        declaration,
-        declaration + "\n\t// Local copy of the " + label +
-        " loop body for this secondary entry.\n" +
-        loop_block.replace("\n", "\n\t"),
+        prologue,
+        insertion + "\\n\\t// Local copy of the " + label +
+        " loop body for this secondary entry.\\n" +
+        loop_block.replace("\\n", "\\n\\t"),
         1,
     )
     patched_chunk = patched_chunk.replace(external_branch, local_branch, 1)
