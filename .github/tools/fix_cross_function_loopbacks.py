@@ -21,7 +21,7 @@ target_func = "sub_831E9328"
 external_branch = f"if (ctx.ctr.u32 != 0) goto {label};"
 local_label = "loc_831E9328_loopback_831E92CC"
 local_branch = f"if (ctx.ctr.u32 != 0) goto {local_label};"
-func_re = re.compile(r"(?m)^PPC_FUNC_IMPL\\(__imp__(sub_[0-9A-Fa-f]+)\\) \\{")
+func_re = re.compile(r"(?m)^PPC_FUNC_IMPL\(__imp__(sub_[0-9A-Fa-f]+)\) \{")
 
 matches = []
 for path in root.glob("ppc_recomp.*.cpp"):
