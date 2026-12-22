@@ -379,8 +379,8 @@ jobs:
           from pathlib import Path
           path = Path("build.sh")
           source = path.read_text(encoding="utf-8")
-          marker = "python3 tools/fix_heaplinks.py ppc\\n"
-          command = 'python3 "$GITHUB_WORKSPACE/.github/tools/apply_ppc_symbol_aliases.py"\\n'
+          marker = "python3 tools/fix_heaplinks.py ppc\n"
+          command = 'python3 "$GITHUB_WORKSPACE/.github/tools/apply_ppc_symbol_aliases.py"\n'
           if command.strip() in source:
               print("KOX PPC symbol alias step already installed.")
           else:
