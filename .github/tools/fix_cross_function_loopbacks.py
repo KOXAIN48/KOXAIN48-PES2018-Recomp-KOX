@@ -16,7 +16,7 @@ if len(sys.argv) != 2:
 
 root = Path(sys.argv[1])
 label = "loc_831E92CC"
-source_func = "sub_831E9228"
+source_func = "sub_831E9220"
 target_func = "sub_831E9328"
 external_branch = f"if (ctx.ctr.u32 != 0) goto {label};"
 local_label = "loc_831E9328_loopback_831E92CC"
