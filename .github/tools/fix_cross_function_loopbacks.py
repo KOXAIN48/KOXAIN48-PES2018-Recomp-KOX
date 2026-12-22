@@ -85,17 +85,31 @@ for source_func, target_func, label in REPAIRS:
     prologue = "PPC_FUNC_PROLOGUE();"
     if dst_chunk.count(prologue) != 1:
         raise SystemExit(f"{target_func}: expected one PPC function prologue; found {dst_chunk.count(prologue)}")
-    # Some XenonRecomp tail-entry fragments omit the usual ea declaration.
-    # Add it when the copied loop body needs it.
-    insertion = prologue
-    after_prologue = dst_chunk.split(prologue, 1)[1]
-    if not re.match(r"\s*uint32_t ea\{\};", after_prologue):
-        insertion += "\n\tuint32_t ea{};"
-    patched_chunk = dst_chunk.replace(
+    # The copied loop must see ea before its first use. XenonRecomp may
+    # declare ea later in the target function, so hoist that declaration
+    # immediately after the prologue instead of merely checking the next line.
+    ea_decl = re.compile(r"(?m)^[ \\t]*uint32_t ea\\{\\};[ \\t]*(?:\\r?\\n|$)")
+    ea_declarations = list(ea_decl.finditer(dst_chunk))
+    if len(ea_declarations) > 1:
+        raise SystemExit(
+            f"{target_func}: expected at most one ea declaration; found {len(ea_declarations)}"
+        )
+    needs_ea = re.search(r"\\bea\\b", loop_block) is not None
+    if ea_declarations:
+        dst_without_ea = ea_decl.sub("", dst_chunk, count=1)
+        ea_line = "\\n\\tuint32_t ea{};"
+    elif needs_ea:
+        dst_without_ea = dst_chunk
+        ea_line = "\\n\\tuint32_t ea{};"
+    else:
+        dst_without_ea = dst_chunk
+        ea_line = ""
+    patched_chunk = dst_without_ea.replace(
         prologue,
-        insertion + "\n\t// Local copy of the " + label +
-        " loop body for this secondary entry.\n" +
-        loop_block.replace("\n", "\n\t"),
+        prologue + ea_line +
+        "\\n\\t// Local copy of the " + label +
+        " loop body for this secondary entry.\\n" +
+        loop_block.replace("\\n", "\\n\\t"),
         1,
     )
     patched_chunk = patched_chunk.replace(external_branch, local_branch, 1)
