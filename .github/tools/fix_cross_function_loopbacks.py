@@ -88,28 +88,28 @@ for source_func, target_func, label in REPAIRS:
     # The copied loop must see ea before its first use. XenonRecomp may
     # declare ea later in the target function, so hoist that declaration
     # immediately after the prologue instead of merely checking the next line.
-    ea_decl = re.compile(r"(?m)^[ \\t]*uint32_t ea\\{\\};[ \\t]*(?:\\r?\\n|$)")
+    ea_decl = re.compile(r"(?m)^[ \t]*uint32_t ea\{\};[ \t]*(?:\r?\n|$)")
     ea_declarations = list(ea_decl.finditer(dst_chunk))
     if len(ea_declarations) > 1:
         raise SystemExit(
             f"{target_func}: expected at most one ea declaration; found {len(ea_declarations)}"
         )
-    needs_ea = re.search(r"\\bea\\b", loop_block) is not None
+    needs_ea = re.search(r"\bea\b", loop_block) is not None
     if ea_declarations:
         dst_without_ea = ea_decl.sub("", dst_chunk, count=1)
-        ea_line = "\\n\\tuint32_t ea{};"
+        ea_line = "\n\tuint32_t ea{};"
     elif needs_ea:
         dst_without_ea = dst_chunk
-        ea_line = "\\n\\tuint32_t ea{};"
+        ea_line = "\n\tuint32_t ea{};"
     else:
         dst_without_ea = dst_chunk
         ea_line = ""
     patched_chunk = dst_without_ea.replace(
         prologue,
         prologue + ea_line +
-        "\\n\\t// Local copy of the " + label +
-        " loop body for this secondary entry.\\n" +
-        loop_block.replace("\\n", "\\n\\t"),
+        "\n\t// Local copy of the " + label +
+        " loop body for this secondary entry.\n" +
+        loop_block.replace("\n", "\n\t"),
         1,
     )
     patched_chunk = patched_chunk.replace(external_branch, local_branch, 1)
