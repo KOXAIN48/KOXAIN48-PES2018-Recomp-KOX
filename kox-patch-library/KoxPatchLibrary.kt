@@ -102,6 +102,38 @@ internal object KoxPatchLibrary {
         } ?: throw IOException("Cannot read selected patch folder")
     }
 
+    fun stageDocuments(context: Context, documents: List<Pair<Uri, String>>): File {
+        if (documents.isEmpty()) throw IOException("No patch files selected")
+        if (documents.size > MAX_FILES) throw IOException("Too many patch files selected")
+        val targetRoot = root(context)
+        val batchName = "direct-" + System.currentTimeMillis().toString()
+        val target = File(targetRoot, batchName)
+        val temp = File(targetRoot, "$batchName.partial")
+        deleteTree(temp)
+        if (!temp.mkdirs()) throw IOException("Cannot create direct patch staging folder")
+        try {
+            val seen = HashSet<String>()
+            documents.forEach { (uri, displayName) ->
+                val name = safeName(displayName)
+                if (!seen.add(name.lowercase(java.util.Locale.ROOT))) {
+                    throw IOException("Duplicate selected filename: $name")
+                }
+                val output = File(temp, name)
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(output).use { sink -> input.copyTo(sink) }
+                } ?: throw IOException("Cannot read selected patch file: $name")
+                if (!output.isFile || output.length() <= 0L) {
+                    throw IOException("Selected patch file is empty: $name")
+                }
+            }
+            if (!temp.renameTo(target)) throw IOException("Cannot finalize direct patch staging")
+            return target
+        } catch (error: Throwable) {
+            deleteTree(temp)
+            throw error
+        }
+    }
+
     fun deleteImport(context: Context, name: String): Boolean {
         val base = root(context).canonicalFile
         val target = File(base, name).canonicalFile
