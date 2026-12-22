@@ -354,6 +354,23 @@ jobs:
           print("Updated matcher for ctx.cr6 / ctx.xer emitted by XenonRecomp 0.3.2.")
           PY
 
+      - name: Repair XenonRecomp cross-function loop back-edge
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("build.sh")
+          source = path.read_text(encoding="utf-8")
+          marker = "python3 tools/fix_heaplinks.py ppc\n"
+          command = 'python3 "$GITHUB_WORKSPACE/.github/tools/fix_cross_function_loopbacks.py" ppc\n'
+          if source.count(marker) != 1:
+              raise SystemExit("Expected one post-recompilation heaplink pass in upstream build.sh")
+          if command.strip() in source:
+              raise SystemExit("Cross-function loopback repair is already installed")
+          path.write_text(source.replace(marker, marker + command, 1), encoding="utf-8")
+          PY
+
       - name: Recompile PES2018 XEX and build native ARM64 library
         if: steps.native-cache.outputs.cache-hit != 'true'
         working-directory: upstream
