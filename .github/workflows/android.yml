@@ -371,6 +371,25 @@ jobs:
           path.write_text(source.replace(marker, marker + command, 1), encoding="utf-8")
           PY
 
+      - name: Install verified KOX PPC symbol aliases after XenonRecomp
+        working-directory: upstream
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("build.sh")
+          source = path.read_text(encoding="utf-8")
+          marker = "python3 tools/fix_heaplinks.py ppc\\n"
+          command = 'python3 "$GITHUB_WORKSPACE/.github/tools/apply_ppc_symbol_aliases.py"\\n'
+          if command.strip() in source:
+              print("KOX PPC symbol alias step already installed.")
+          else:
+              if source.count(marker) != 1:
+                  raise SystemExit("Expected one post-recompilation heaplink pass")
+              path.write_text(source.replace(marker, marker + command, 1), encoding="utf-8")
+              print("Installed KOX PPC alias pass after XenonRecomp output generation.")
+          PY
+
       - name: Recompile PES2018 XEX and build native ARM64 library
         if: steps.native-cache.outputs.cache-hit != 'true'
         working-directory: upstream
