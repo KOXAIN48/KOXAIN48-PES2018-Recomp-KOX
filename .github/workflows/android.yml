@@ -277,6 +277,10 @@ jobs:
         run: |
           python3 ui/apply_kox_patch_library.py
 
+      - name: Add direct multi-file patch import to VM patch wizard
+        run: |
+          python3 ui/apply_direct_patch_import.py
+
       - name: Use full VM patch dashboard and installer
         run: |
           python3 ui/apply_vm_patch_dialog.py upstream
