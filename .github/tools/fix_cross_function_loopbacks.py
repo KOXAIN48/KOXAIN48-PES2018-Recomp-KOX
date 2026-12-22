@@ -71,6 +71,6 @@ patched_chunk = dst_chunk.replace(
     1,
 )
 patched_chunk = patched_chunk.replace(external_branch, local_branch, 1)
-new_text = dst_text[:dst_start] + patched_chunk + dst_text[dst_end:]
+new_text = dst_text[:dst_start.start()] + patched_chunk + dst_text[dst_end:]
 dst_path.write_text(new_text, encoding="utf-8")
 print(f"Repaired {target_func}: duplicated {label} loop body locally in {dst_path}.")
