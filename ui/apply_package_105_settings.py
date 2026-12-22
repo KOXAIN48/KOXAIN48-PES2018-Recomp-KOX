@@ -33,27 +33,18 @@ listener = """        findViewById<Button>(R.id.install_game).setOnClickListener
         }"""
 package_listener = listener + """
 
-        // XEXP must be applied before XenonRecomp; the CPK importer cannot
-        // update the executable inside an already-built APK.
+        // Open the same validated archive/folder import and transactional install flow
+        // used by the PATCHES dashboard; do not present build-time XEXP as an in-app installer.
         findViewById<Button>(R.id.install_package_105).apply {
-            text = "Panduan Input Build Paket 1.05"
+            text = "Pilih & Instal Paket 1.05"
             setOnClickListener {
-                AlertDialog.Builder(this@SettingsActivity)
-                    .setTitle("Input Build Paket 1.05")
-                    .setMessage(
-                        "Paket 1.05 diterapkan sebelum XenonRecomp saat build. " +
-                        "Unggah file tu0000000E ke GitHub Release, lalu jalankan workflow KOX " +
-                        "dan isi repository, tag release, serta nama asset pada input PES 1.05. " +
-                        "Build memvalidasi STFS, Title ID PES 2018 Europe, dan default.xexp " +
-                        "sebelum menerapkan update ke default.xex."
-                    )
-                    .setPositiveButton("Tutup", null)
-                    .show()
+                startActivity(Intent(this@SettingsActivity, PatchImportActivity::class.java))
             }
         }
         val packageStatus: TextView = findViewById(R.id.package_105_status)
         packageStatus.text =
-            "Paket 1.05 diterapkan pada hasil build melalui XEXP tervalidasi. Pilih sumber paket pada input workflow."
+            "Pilih arsip atau folder paket. Isi akan dipindai dan divalidasi sebelum instalasi; data sebelumnya dicadangkan."
+
         """
 
 if listener in k:
@@ -103,14 +94,14 @@ package_page = """            <!-- KONAMI DATA PACK 1.05: routes into the real p
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="Paket data Konami 1.05 diterapkan ke executable sebelum XenonRecomp. Sumber paket dipilih pada input workflow build; paket lokal tidak mengubah APK yang sudah terpasang." />
+                        android:text="Pilih arsip atau folder paket Konami 1.05. Sistem memindai isi, memeriksa kecocokan, mencadangkan data lama, lalu memasang paket ke direktori game." />
 
                     <Button
                         android:id="@+id/install_package_105"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:text="Panduan Input Build Paket 1.05" />
+                        android:text="Pilih & Instal Paket 1.05" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -123,4 +114,4 @@ elif '@+id/page_package' not in x:
 kt.write_text(k, encoding="utf-8")
 xml.write_text(x, encoding="utf-8")
 print("Added Paket 1.05 Settings tab beside Advanced.")
-print("Installer action reuses PatchImportActivity, PATCH slot, KEEP backup policy, archive/folder scan and transactional install.")
+print("Paket 1.05 opens PatchImportActivity: archive/folder scan, validation, backup and transactional install.")
