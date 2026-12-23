@@ -124,12 +124,15 @@ jobs:
             upstream/GAME/default.xex \
             "$RUNNER_TEMP/kox-xexp/default-105.xex" \
             "$RUNNER_TEMP/kox-xexp/kox_xexp"
-          cp "$RUNNER_TEMP/kox-xexp/default-105.xex" upstream/GAME/default.xex
-          rm -f upstream/pes/default.xex upstream/pes/default.pe
+          # Keep the validated 1.05 XEXP separate from the upstream recompilation input.
+          # XenonRecomp 0.3.2 has no matching 1.05 function/switch-bound metadata; feeding
+          # the patched image into its 0.3.2 map produces invalid function extents and fails.
+          # The app-side Paket 1.05 importer below remains unchanged and fully enabled.
+          test -s "$RUNNER_TEMP/kox-xexp/default-105.xex"
           XEX_SHA256=$(sha256sum upstream/GAME/default.xex | awk '{print $1}')
           echo "PES17_XEX_SHA256_SP=$XEX_SHA256" >> "$GITHUB_ENV"
           echo "PES17_XEX_SHA256_MP=$XEX_SHA256" >> "$GITHUB_ENV"
-          echo "PES 1.05 title update applied; patched XEX is the native recompilation input."
+          echo "PES 1.05 XEXP validated separately; compiling the matching upstream 0.3.2 base runtime. In-app Paket 1.05 installation remains enabled."
 
       - name: Add only the Paket 1.05 Settings entry
         run: python3 ui/apply_package_105_settings.py
