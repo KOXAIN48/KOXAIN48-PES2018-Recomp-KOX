@@ -82,13 +82,20 @@ jobs:
           test -s upstream/GAME/default.xex
           test -s "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000"
 
-          # Host-side compatibility for the XEXP patcher build.
+          # Apply host-only compatibility temporarily; restore upstream ABI header before native build.
+          cp upstream/third_party/XenonRecomp/XenonUtils/xbox.h "$RUNNER_TEMP/kox-xexp/xbox.h.original"
           python3 - <<'PY'
           from pathlib import Path
           header = Path("upstream/third_party/XenonRecomp/XenonUtils/xbox.h")
           source = header.read_text()
-          old = "            be<uint32_t> Error;" + chr(10) + "            be<uint32_t> Length;"
-          new = "            uint32_t Error;\\n            uint32_t Length;"
+          old = "\n".join([
+              "            be<uint32_t> Error;",
+              "            be<uint32_t> Length;",
+          ])
+          new = "\n".join([
+              "            uint32_t Error;",
+              "            uint32_t Length;",
+          ])
           if source.count(old) != 1:
               raise SystemExit("Expected XXOVERLAPPED compatibility block exactly once")
           header.write_text(source.replace(old, new, 1))
@@ -110,6 +117,7 @@ jobs:
             upstream/third_party/XenonRecomp/thirdparty/libmspack/libmspack/mspack/lzxd.c \
             "$RUNNER_TEMP/kox-xexp/aes.o" \
             -o "$RUNNER_TEMP/kox-xexp/kox_xexp"
+          cp "$RUNNER_TEMP/kox-xexp/xbox.h.original" upstream/third_party/XenonRecomp/XenonUtils/xbox.h
 
           python3 .github/tools/apply_pes105.py \
             "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000" \
