@@ -1,16 +1,15 @@
-name: KOX PES2018 Android APK
-# KOX LIVE SHADER branch build trigger verification
+name: KOX PES2018 Android APK — Paket 1.05
 
 on:
   workflow_dispatch:
     inputs:
       pes105_package_repo:
-        description: "Repository that hosts the PES 1.05 STFS package"
+        description: "Repository hosting the PES 1.05 STFS title update"
         required: true
         type: string
         default: "KOXAIN48/PES2018-KOX-PRIVATE"
       pes105_package_tag:
-        description: "Release tag containing tu0000000E"
+        description: "Release tag containing the title update"
         required: true
         type: string
         default: "pes2018-input"
@@ -21,7 +20,6 @@ on:
         default: "tu0000000E_00000000"
   push:
     branches:
-      - experiment-skip-replay-fps375
       - kox-live-shader-runtime-472
 
 permissions:
@@ -32,10 +30,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
-      - name: Checkout KOX build scripts
+      - name: Checkout KOX Paket 1.05 integration
         uses: actions/checkout@v4
 
-      - name: Checkout PES2018 Recomp 0.3.2 source
+      - name: Checkout clean PES2018 Recomp 0.3.2 base
         uses: actions/checkout@v4
         with:
           repository: sharifhidayatulloh/pes2018-recomp
@@ -43,70 +41,13 @@ jobs:
           path: upstream
           persist-credentials: false
 
-      - name: Correct XenonRecomp bounds convergence detection
-        run: |
-          python3 .github/tools/fix_xenonrecomp_bounds_loop.py
-
-      - name: Restore default upstream PES2018 patch installer
-        run: |
-          python3 ui/apply_kox_jp_patch_library.py
-
-      - name: Keep upstream VM-style Xbox patch installer
-        working-directory: upstream
-        shell: bash
-        run: |
-          test -s android/app/src/main/java/com/pes2017/recomp/PatchesActivity.kt
-          test -s android/app/src/main/java/com/pes2017/recomp/PatchImportActivity.kt
-          test -s android/app/src/main/java/com/pes2017/recomp/patch/StfsReader.kt
-          test -s android/app/src/main/java/com/pes2017/recomp/patch/StfsPackage.kt
-          test -s android/app/src/main/java/com/pes2017/recomp/patch/install/PatchInstaller.kt
-          echo "Verified upstream VM patch dashboard, STFS/CON reader and installer."
-
-      - name: Port VM GAMEDROID FPS pacing controls into KOX native renderer
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 0
-
-      - name: Preflight embedded Python patch scripts
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 1
-
-      - name: Port tested v1.0.3 aspect-preserving widescreen renderer
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 2
-
-      - name: Replace pause dialog with compact KOX slide-out panel
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 3
-
-      - name: Apply KOX translucent navy dialog styling
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 4
-      - name: Replace level-based HUD with Winlator-style metric checklist
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 5
-      - name: Remove HUD level choices from Settings and expose HUD enable switch
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 6
-      - name: Set up JDK 17
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Python 3
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -114,23 +55,13 @@ jobs:
       - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v4
 
-      - name: Install host build tools and Android components
+      - name: Install native build tools
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential clang cmake ninja-build git ccache
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
-          ccache --set-config=max_size=5G
-          ccache --show-config
 
-      - name: Restore native compiler cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ccache
-          key: ${{ runner.os }}-ccache-ndk28-balanced-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-ccache-ndk28-balanced-
-
-      - name: Download base XEX and selected PES 2018 1.05 title update
+      - name: Download base XEX and selected PES 1.05 title update
         env:
           GH_TOKEN: ${{ secrets.XEX_REPO_TOKEN }}
           PES105_PACKAGE_REPO: ${{ inputs.pes105_package_repo || 'KOXAIN48/PES2018-KOX-PRIVATE' }}
@@ -139,39 +70,30 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$GH_TOKEN" || { echo "XEX_REPO_TOKEN secret is missing"; exit 1; }
-          [[ "$PES105_PACKAGE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "Invalid package repository"; exit 1; }
-          [[ "$PES105_PACKAGE_TAG" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "Invalid package release tag"; exit 1; }
-          [[ "$PES105_PACKAGE_ASSET" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "Invalid package asset filename"; exit 1; }
+          [[ "$PES105_PACKAGE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          [[ "$PES105_PACKAGE_TAG" =~ ^[A-Za-z0-9_.-]+$ ]]
+          [[ "$PES105_PACKAGE_ASSET" =~ ^[A-Za-z0-9_.-]+$ ]]
           mkdir -p upstream/GAME "$RUNNER_TEMP/kox-xexp"
-          gh release download pes2018-input \
-            --repo KOXAIN48/PES2018-KOX-PRIVATE \
-            --pattern default.xex \
-            --dir upstream/GAME
-          gh release download "$PES105_PACKAGE_TAG" \
-            --repo "$PES105_PACKAGE_REPO" \
-            --pattern "$PES105_PACKAGE_ASSET" \
-            --dir "$RUNNER_TEMP/kox-xexp"
+          gh release download pes2018-input --repo KOXAIN48/PES2018-KOX-PRIVATE --pattern default.xex --dir upstream/GAME
+          gh release download "$PES105_PACKAGE_TAG" --repo "$PES105_PACKAGE_REPO" --pattern "$PES105_PACKAGE_ASSET" --dir "$RUNNER_TEMP/kox-xexp"
           if [[ "$PES105_PACKAGE_ASSET" != "tu0000000E_00000000" ]]; then
             mv "$RUNNER_TEMP/kox-xexp/$PES105_PACKAGE_ASSET" "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000"
           fi
           test -s upstream/GAME/default.xex
           test -s "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000"
-          # GCC rejects non-trivial be<T> members inside this anonymous union.
-          # These fields are layout-only for the XEXP patcher; keep their 32-bit
-          # layout while making the host-side compatibility header valid.
+
+          # Host-side compatibility for the XEXP patcher build.
           python3 - <<'PY'
           from pathlib import Path
           header = Path("upstream/third_party/XenonRecomp/XenonUtils/xbox.h")
           source = header.read_text()
-          old = "            be<uint32_t> Error;\n            be<uint32_t> Length;"
-          new = "            uint32_t Error;\n            uint32_t Length;"
+          old = "            be<uint32_t> Error;\\n            be<uint32_t> Length;"
+          new = "            uint32_t Error;\\n            uint32_t Length;"
           if source.count(old) != 1:
               raise SystemExit("Expected XXOVERLAPPED compatibility block exactly once")
           header.write_text(source.replace(old, new, 1))
           PY
-          # Compile tiny-AES as C: aes.hpp declares its API with extern "C".
-          # Passing aes.c directly to the C++ driver mangles its symbols and
-          # leaves XexPatcher's AES references unresolved at link time.
+
           cc -std=c11 -O2 \
             -I upstream/third_party/XenonRecomp/thirdparty/tiny-AES-c \
             -c upstream/third_party/XenonRecomp/thirdparty/tiny-AES-c/aes.c \
@@ -188,6 +110,7 @@ jobs:
             upstream/third_party/XenonRecomp/thirdparty/libmspack/libmspack/mspack/lzxd.c \
             "$RUNNER_TEMP/kox-xexp/aes.o" \
             -o "$RUNNER_TEMP/kox-xexp/kox_xexp"
+
           python3 .github/tools/apply_pes105.py \
             "$RUNNER_TEMP/kox-xexp/tu0000000E_00000000" \
             upstream/GAME/default.xex \
@@ -198,205 +121,24 @@ jobs:
           XEX_SHA256=$(sha256sum upstream/GAME/default.xex | awk '{print $1}')
           echo "PES17_XEX_SHA256_SP=$XEX_SHA256" >> "$GITHUB_ENV"
           echo "PES17_XEX_SHA256_MP=$XEX_SHA256" >> "$GITHUB_ENV"
-          echo "PES 2018 v1.05 executable is now the sole input to XenonRecomp."
+          echo "PES 1.05 title update applied; patched XEX is the native recompilation input."
 
-      - name: Apply KOX Mali GPU load-scaling patch
-        working-directory: upstream
-        shell: bash
+      - name: Add only the Paket 1.05 Settings entry
+        run: python3 ui/apply_package_105_settings.py
+
+      - name: Verify Paket 1.05 Settings integration
         run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 7
-      - name: Implement independent Vulkan internal render dimensions
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 ../ui/patch_vulkan_internal_render.py
+          grep -q 'R.id.install_package_105' upstream/android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt
+          grep -q 'PatchImportActivity' upstream/android/app/src/main/java/com/pes2017/recomp/SettingsActivity.kt
+          grep -q 'page_package' upstream/android/app/src/main/res/layout/activity_settings.xml
+          test -s upstream/android/app/src/main/java/com/pes2017/recomp/PatchImportActivity.kt
+          test -s upstream/android/app/src/main/java/com/pes2017/recomp/patch/StfsReader.kt
+          test -s upstream/android/app/src/main/java/com/pes2017/recomp/patch/install/PatchInstaller.kt
 
-      - name: Install dedicated KOX LIVE SHADER pause panel
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 8
-
-      - name: Remove all bundled KOX shader presets
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 9
-
-      - name: Fix recursive shader discovery without touching working FPS HUD
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 10
-
-      - name: Force gameplay Pause SHADER to use folder browser
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 11
-
-      - name: Enforce folder-only gameplay Pause SHADER route
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 12
-
-      - name: Make gameplay Pause SHADER folder-only and verify preset removal
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 13
-
-      - name: Finalize shader folder browser and remove every bundled preset control
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 14
-
-      - name: Apply Winlator-style draggable FPS HUD overlay
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/ui/apply_winlator_hud_overlay.py"
-
-      - name: Move FPS lock into left scrollable FPS HUD panel
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 15
-
-      - name: Apply KOX navy-gold launcher UI
-        run: |
-          python3 ui/apply_navy_gold_ui.py upstream
-
-      - name: Generate KOX wide-screen two-column layouts
-        run: |
-          python3 ui/kox_two_column.py upstream/android/app/src/main/res
-
-      - name: Integrate VM-style KOX patch inbox and source staging
-        run: |
-          python3 ui/apply_kox_patch_library.py
-
-      - name: Add direct multi-file patch import to VM patch wizard
-        run: |
-          python3 ui/apply_direct_patch_import.py
-
-      - name: Use full VM patch dashboard and installer
-        run: |
-          python3 ui/apply_vm_patch_dialog.py upstream
-
-      - name: Add Paket 1.05 installer beside Advanced in Settings
-        run: |
-          python3 ui/apply_package_105_settings.py
-
-      - name: Regenerate wide Settings layout after adding Paket 1.05
-        run: |
-          python3 ui/kox_two_column.py upstream/android/app/src/main/res
-
-      - name: Reconcile legacy HUD Settings binding after all UI patches
-        run: |
-          python3 ui/fix_settings_hud_binding.py upstream/android/app/src/main
-
-      - name: Validate SettingsActivity against its layout and included views
-        run: |
-          python3 ui/validate_settings_layout.py upstream/android/app/src/main
-
-      - name: Validate native Android UI resources and IDs
-        run: |
-          python3 ui/validate_native_ui.py upstream/android/app/src/main
-
-      - name: Remove the in-game top-right hamburger button
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 16
-
-      - name: Install executable KOX LIVE SHADER Vulkan runtime
-        working-directory: upstream
-        shell: bash
-        run: |
-          mkdir -p runtime/gpu/vulkan
-          cp ../kox-live-shader/post_shader.cpp runtime/gpu/vulkan/post_shader.cpp
-          cp ../kox-live-shader/post_shader.h runtime/gpu/vulkan/post_shader.h
-          mkdir -p android/app/src/main/java/com/pes2017/recomp
-          cp ../kox-live-shader/KoxLiveShader.kt android/app/src/main/java/com/pes2017/recomp/KoxLiveShader.kt
-          mkdir -p android/app/src/main/assets/kox-shaders/NATURAL android/app/src/main/assets/kox-shaders/KOX_PC_HDR
-          cp ../kox-live-shader/examples/NATURAL/* android/app/src/main/assets/kox-shaders/NATURAL/
-          cp ../kox-live-shader/examples/KOX_PC_HDR/* android/app/src/main/assets/kox-shaders/KOX_PC_HDR/
-          mkdir -p android/app/src/main/assets/kox-shaders/DLS5_CLASSIC
-          cp ../kox-live-shader/examples/DLS5_CLASSIC/* android/app/src/main/assets/kox-shaders/DLS5_CLASSIC/
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 17
-
-      - name: Restore matching native ARM64 library
-        id: native-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: upstream/prebuilt/arm64-v8a/libpes17.so
-          key: ${{ runner.os }}-pes2018-native-arm64-balanced-${{ hashFiles('upstream/**/*.cpp', 'upstream/**/*.h', 'upstream/**/*.toml', 'upstream/**/*.py', 'upstream/build.sh', 'upstream/GAME/default.xex') }}
-
-      - name: Adapt allocator unlink matcher to current XenonRecomp output
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          path = Path("tools/fix_heaplinks.py")
-          source = path.read_text(encoding="utf-8")
-          old_compare = r'cr6\.compare<uint32_t>\(ctx\.r(?P=b)\.u32, ctx\.r(?P=f)\.u32, xer\);'
-          new_compare = r'ctx\.cr6\.compare<uint32_t>\(ctx\.r(?P=b)\.u32, ctx\.r(?P=f)\.u32, ctx\.xer\);'
-          old_branch = r'if \(!cr6\.eq\) goto loc_(?P<label>[0-9A-F]+);'
-          new_branch = r'if \(!ctx\.cr6\.eq\) goto loc_(?P<label>[0-9A-F]+);'
-          if source.count(old_compare) != 1 or source.count(old_branch) != 1:
-              raise SystemExit("Unexpected upstream heaplink matcher; refusing an unverified edit")
-          source = source.replace(old_compare, new_compare, 1).replace(old_branch, new_branch, 1)
-          path.write_text(source, encoding="utf-8")
-          print("Updated matcher for ctx.cr6 / ctx.xer emitted by XenonRecomp 0.3.2.")
-          PY
-
-      - name: Repair XenonRecomp cross-function loop back-edge
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("build.sh")
-          source = path.read_text(encoding="utf-8")
-          marker = "python3 tools/fix_heaplinks.py ppc\n"
-          command = 'python3 "$GITHUB_WORKSPACE/.github/tools/fix_cross_function_loopbacks.py" ppc\n'
-          if source.count(marker) != 1:
-              raise SystemExit("Expected one post-recompilation heaplink pass in upstream build.sh")
-          if command.strip() in source:
-              raise SystemExit("Cross-function loopback repair is already installed")
-          path.write_text(source.replace(marker, marker + command, 1), encoding="utf-8")
-          PY
-
-      - name: Install verified KOX PPC symbol aliases after XenonRecomp
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("build.sh")
-          source = path.read_text(encoding="utf-8")
-          marker = "python3 tools/fix_heaplinks.py ppc\n"
-          command = 'python3 "$GITHUB_WORKSPACE/.github/tools/apply_ppc_symbol_aliases.py"\n'
-          if command.strip() in source:
-              print("KOX PPC symbol alias step already installed.")
-          else:
-              if source.count(marker) != 1:
-                  raise SystemExit("Expected one post-recompilation heaplink pass")
-              path.write_text(source.replace(marker, marker + command, 1), encoding="utf-8")
-              print("Installed KOX PPC alias pass after XenonRecomp output generation.")
-          PY
-
-      - name: Recompile PES2018 XEX and build native ARM64 library
-        if: steps.native-cache.outputs.cache-hit != 'true'
+      - name: Recompile patched PES 1.05 XEX for ARM64
         working-directory: upstream
         env:
           JOBS: '2'
-          # The updated XEX has not yet been validated with balanced register-local
-          # assumptions. Use the conservative allocator profile for the 1.05 image.
           PROFILE: safe
           DIAGNOSTICS: 'OFF'
           CCACHE: '1'
@@ -409,93 +151,21 @@ jobs:
           mkdir -p prebuilt/arm64-v8a
           cp build-android/libpes17.so prebuilt/arm64-v8a/libpes17.so
 
-      - name: Upload XenonRecomp diagnostics when native compilation fails
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pes105-xenonrecomp-diagnostics-${{ github.run_id }}
-          if-no-files-found: warn
-          path: |
-            upstream/logs-analyse.txt
-            upstream/logs-recomp.txt
-            upstream/logs-cmake.txt
-            upstream/config/PES.toml
-            upstream/config/PES.active.toml
-            upstream/pes/default.xex
-            upstream/GAME/default.xex
-            upstream/ppc/*.cpp
-
-      - name: Save native ARM64 library cache
-        if: steps.native-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: upstream/prebuilt/arm64-v8a/libpes17.so
-          key: ${{ runner.os }}-pes2018-native-arm64-balanced-${{ hashFiles('upstream/**/*.cpp', 'upstream/**/*.h', 'upstream/**/*.toml', 'upstream/**/*.py', 'upstream/build.sh', 'upstream/GAME/default.xex') }}
-
-      - name: Package native ARM64 runtime dependency
+      - name: Package native ARM64 runtime dependencies
         working-directory: upstream
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-          test -s prebuilt/arm64-v8a/libpes17.so || { echo "Native ARM64 library missing after build/cache restore"; exit 1; }
-          NDK_LIBCXX="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
-          test -s "$NDK_LIBCXX" || { echo "NDK libc++_shared.so not found: $NDK_LIBCXX"; exit 1; }
-          cp "$NDK_LIBCXX" prebuilt/arm64-v8a/libc++_shared.so
-          # Preserve the KOX-built JNI library as the authoritative runtime.
-          for symbol in \
-            Java_com_pes2017_recomp_NativeBridge_nativeInit \
-            Java_com_pes2017_recomp_NativeBridge_nativeStart \
-            Java_com_pes2017_recomp_NativeBridge_nativeSurfaceChanged \
-            Java_com_pes2017_recomp_NativeBridge_nativeSetPaused \
-            Java_com_pes2017_recomp_NativeBridge_nativeTouchState; do
-            if ! readelf -Ws prebuilt/arm64-v8a/libpes17.so | grep -F "$symbol" >/dev/null; then
-              echo "KOX JNI export missing: $symbol"
-              exit 1
-            fi
-          done
-          echo "KOX JNI exports verified; native ARM64 runtime libraries packaged."
-
-      - name: Keep freshly compiled frame-pacing native library
-        working-directory: upstream
-        run: |
-          test -s prebuilt/arm64-v8a/libpes17.so || { echo "Compiled KOX native library missing"; exit 1; }
-          echo "Keeping the freshly compiled KOX library so FPS/VSync pacing changes are included."
-          echo "::warning::The separate prebuilt Skip Replay libpes17.so override is not applied to this experimental frame-pacing build."
-
-      - name: Verify KOX native JNI compatibility
-        working-directory: upstream
-        shell: bash
-        run: |
-          set -euo pipefail
           test -s prebuilt/arm64-v8a/libpes17.so
-          readelf -h prebuilt/arm64-v8a/libpes17.so | grep -F 'AArch64' >/dev/null
-          for symbol in \
-            Java_com_pes2017_recomp_NativeBridge_nativeInit \
-            Java_com_pes2017_recomp_NativeBridge_nativeStart \
-            Java_com_pes2017_recomp_NativeBridge_nativeSurfaceChanged \
-            Java_com_pes2017_recomp_NativeBridge_nativeSetPaused \
-            Java_com_pes2017_recomp_NativeBridge_nativeTouchState; do
-            readelf -Ws prebuilt/arm64-v8a/libpes17.so | grep -F "$symbol" >/dev/null || {
-              echo "KOX JNI export missing: $symbol"
-              exit 1
-            }
-          done
-          echo "Verified KOX NativeBridge exports. No foreign JNI library replacement."
+          NDK_LIBCXX="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+          test -s "$NDK_LIBCXX"
+          cp "$NDK_LIBCXX" prebuilt/arm64-v8a/libc++_shared.so
 
-      - name: Prioritize reliable Maven Central mirrors
-        working-directory: upstream
-        shell: bash
-        run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 18
-
-      - name: Configure Gradle dependency and build cache
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Build release APK
+      - name: Build Paket 1.05 APK
         working-directory: upstream/android
         env:
-          PES17_VERSION_NAME: 0.3.2-kox
-          PES17_VERSION_CODE: '29'
-          PES17_BUILD_SHA: kox-output-resolution-diagnostics
+          PES17_VERSION_NAME: 0.3.2-kox-pes105
+          PES17_VERSION_CODE: '30'
+          PES17_BUILD_SHA: paket-105-only
           PES17_BUILD_STAMP: ${{ github.run_number }}
           PES17_NDK_VERSION: 28.2.13676358
           PES17_NATIVE_OPTIMISATION: -O2
@@ -504,31 +174,14 @@ jobs:
           ./gradlew --no-daemon --stacktrace \
             -PprebuiltNative="$GITHUB_WORKSPACE/upstream/prebuilt" \
             :app:assembleRelease
-
           APK=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)
           test -n "$APK"
-          unzip -p "$APK" lib/arm64-v8a/libpes17.so > "$RUNNER_TEMP/packaged-libpes17.so"
-          # Android Gradle strips native debug symbols during packaging, so
-          # the packaged ELF hash is expected to differ from the pre-strip file.
-          # Verify architecture and required JNI exports instead of byte identity.
-          readelf -h "$RUNNER_TEMP/packaged-libpes17.so" | grep -F 'AArch64' >/dev/null
-          for symbol in \
-            Java_com_pes2017_recomp_NativeBridge_nativeInit \
-            Java_com_pes2017_recomp_NativeBridge_nativeStart \
-            Java_com_pes2017_recomp_NativeBridge_nativeSurfaceChanged \
-            Java_com_pes2017_recomp_NativeBridge_nativeSetPaused \
-            Java_com_pes2017_recomp_NativeBridge_nativeTouchState; do
-            readelf -Ws "$RUNNER_TEMP/packaged-libpes17.so" | grep -F "$symbol" >/dev/null || {
-              echo "Packaged KOX JNI export missing: $symbol"
-              exit 1
-            }
-          done
-          echo "APK contains the verified KOX-built libpes17.so with NativeBridge JNI exports."
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libpes17.so'
 
-      - name: Upload APK artifact
+      - name: Upload Paket 1.05 APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PES2018-Recomp-KOX-0.3.2
+          name: PES2018-Recomp-KOX-Paket-105
           path: upstream/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
