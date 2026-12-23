@@ -150,7 +150,7 @@ jobs:
         working-directory: upstream
         env:
           JOBS: '2'
-          PROFILE: safe
+          PROFILE: balanced
           DIAGNOSTICS: 'OFF'
           CCACHE: '1'
           CCACHE_DIR: ~/.cache/ccache
