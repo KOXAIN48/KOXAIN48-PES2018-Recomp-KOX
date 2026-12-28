@@ -690,15 +690,15 @@ jobs:
           # would mismatch the camera when a custom output ratio is selected.
           game = root / "android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
           gs = game.read_text()
-          aspect_pattern = r'(?m)^(\\s*)"PES17_ASPECT",\\n\\s*if \\(prefs\\.widescreen\\) String\\.format\\(Locale\\.US, "%.4f", screenAspect\\(\\)\\) else "",\\n\\s*\\)'
-          aspect_replacement = r\'''\\1"PES17_ASPECT",
+          aspect_pattern = r'(?m)^(\s*)"PES17_ASPECT",\n\s*if \(prefs\.widescreen\) String\.format\(Locale\.US, "%.4f", screenAspect\(\)\) else "",\n\s*\)'
+          aspect_replacement = r'''\1"PES17_ASPECT",
                       if (prefs.widescreen) {
                           val longSide = maxOf(prefs.displayResolutionWidth, prefs.displayResolutionHeight).toFloat()
                           val shortSide = minOf(prefs.displayResolutionWidth, prefs.displayResolutionHeight).coerceAtLeast(1).toFloat()
                           String.format(Locale.US, "%.4f", (longSide / shortSide).coerceIn(16f / 9f, 3f))
                       } else "",
-                  )\'''
-          gs, aspect_count = re.subn(aspect_pattern, lambda m: aspect_replacement.replace(r"\\1", m.group(1)), gs)
+                  )'''
+          gs, aspect_count = re.subn(aspect_pattern, aspect_replacement, gs)
           if aspect_count != 1:
               raise SystemExit(f"Widescreen output-aspect dispatch mismatch: {aspect_count}")
           game.write_text(gs)
