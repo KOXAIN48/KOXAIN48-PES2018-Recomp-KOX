@@ -4,6 +4,7 @@ on:
   workflow_dispatch: {}
   push:
     branches:
+      - main
       - kox-fps-hud-label
 
 permissions:
@@ -684,6 +685,24 @@ jobs:
               raise SystemExit("Internal render scene-scale dispatch anchor mismatch")
           game.write_text(gs.replace(old_scene, new_scene))
 
+          # Keep the native camera aspect synchronized with the selected output surface.
+          # PES17_ASPECT widens the title camera projection; the physical display ratio
+          # would mismatch the camera when a custom output ratio is selected.
+          game = root / "android/app/src/main/java/com/pes2017/recomp/GameActivity.kt"
+          gs = game.read_text()
+          aspect_pattern = r'(?m)^(\\s*)"PES17_ASPECT",\\n\\s*if \\(prefs\\.widescreen\\) String\\.format\\(Locale\\.US, "%.4f", screenAspect\\(\\)\\) else "",\\n\\s*\\)'
+          aspect_replacement = r\'''\\1"PES17_ASPECT",
+                      if (prefs.widescreen) {
+                          val longSide = maxOf(prefs.displayResolutionWidth, prefs.displayResolutionHeight).toFloat()
+                          val shortSide = minOf(prefs.displayResolutionWidth, prefs.displayResolutionHeight).coerceAtLeast(1).toFloat()
+                          String.format(Locale.US, "%.4f", (longSide / shortSide).coerceIn(16f / 9f, 3f))
+                      } else "",
+                  )\'''
+          gs, aspect_count = re.subn(aspect_pattern, lambda m: aspect_replacement.replace(r"\\1", m.group(1)), gs)
+          if aspect_count != 1:
+              raise SystemExit(f"Widescreen output-aspect dispatch mismatch: {aspect_count}")
+          game.write_text(gs)
+
           # Keep the Quick Graphics preset and match-quality slider consistent with custom resolution.
           quick = root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt"
           qs = quick.read_text()
@@ -829,6 +848,7 @@ jobs:
               "Output resolution explanation": "Internal Render is configured separately from the selected output buffer." in settings.read_text(),
               "HUD reports surface buffer honestly": "Surface Buffer:" in game.read_text() and "Internal Render:" not in game.read_text(),
               "Aspect ratio fit": "availableRatio > ratio" in game.read_text(),
+              "Widescreen camera follows output aspect": "longSide / shortSide" in game.read_text() and "prefs.displayResolutionWidth" in game.read_text() and "PES17_ASPECT" in game.read_text(),
               "Quick Graphics dialog title and buttons contrast": "androidx.appcompat.R.id.alertTitle" in (root / "android/app/src/main/java/com/pes2017/recomp/QuickGraphics.kt").read_text(),
           }
           for name, ok in checks.items():
