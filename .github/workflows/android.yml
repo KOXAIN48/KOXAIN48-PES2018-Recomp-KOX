@@ -7,6 +7,7 @@ on:
     branches:
       - experiment-skip-replay-fps375
       - kox-live-shader-runtime-472
+      - fix/build519-vm-widescreen
 
 permissions:
   contents: read
@@ -48,11 +49,50 @@ jobs:
         run: |
           python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 1
 
-      - name: Port tested v1.0.3 aspect-preserving widescreen renderer
+      - name: Verify VM-native aspect-preserving widescreen path
         working-directory: upstream
         shell: bash
         run: |
-          python3 "$GITHUB_WORKSPACE/.github/scripts/run_patch.py" 2
+          python3 - <<'PY'
+          from pathlib import Path
+
+          main = Path("runtime/main.cpp").read_text(encoding="utf-8")
+          title = Path("runtime/title.h").read_text(encoding="utf-8")
+          presenter = Path("runtime/gpu/vulkan/presenter.cpp").read_text(encoding="utf-8")
+          game = Path("android/app/src/main/java/com/pes2017/recomp/GameActivity.kt").read_text(encoding="utf-8")
+          prefs = Path("android/app/src/main/java/com/pes2017/recomp/Prefs.kt").read_text(encoding="utf-8")
+
+          checks = {
+              "VM camera constants": all(x in title for x in (
+                  "#define T_DATA_Aspect16x9      0x821B15A4u",
+                  "#define T_DATA_Aspect16x9b     0x8236E784u",
+              )),
+              "only the two VM camera constants are patched": (
+                  "T_DATA_Aspect16x9c" not in title and "T_DATA_Aspect9x16" not in title
+                  and "for (uint32_t address : { T_DATA_Aspect16x9, T_DATA_Aspect16x9b })" in main
+              ),
+              "runtime reads PES17_ASPECT and widens cameras": (
+                  'env::Real("PES17_ASPECT")' in main and "void Widen()" in main
+              ),
+              "VM presenter aspect fit is retained": (
+                  'static const double aspect = env::Real("PES17_ASPECT");' in presenter
+                  and "frameWidth = std::max(uint32_t(frameHeight * aspect + 0.5), 1u);" in presenter
+                  and "present_fit.h" not in presenter
+              ),
+              "Android supplies the actual display aspect": (
+                  'NativeBridge.nativeSetOption(\n            "PES17_ASPECT",' in game
+                  and "screenAspect()" in game
+              ),
+              "widescreen preference is persisted": (
+                  "var widescreen: Boolean" in prefs and "KEY_WIDESCREEN" in prefs
+              ),
+          }
+          for name, ok in checks.items():
+              print(f"{name}: {'OK' if ok else 'MISSING'}")
+          if not all(checks.values()):
+              raise SystemExit("VM widescreen implementation verification failed")
+          print("Widescreen matches the VM implementation; no unrelated renderer changes applied.")
+          PY
 
       - name: Replace pause dialog with compact KOX slide-out panel
         working-directory: upstream
